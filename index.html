@@ -19,6 +19,10 @@
 #editTitle{margin:8px 0}
 #editPreview{white-space:pre-line;background:#e8f5eb;color:#174e2a;padding:12px;border-radius:10px;line-height:1.55}
 #editSave:disabled{opacity:.5}
+#scan{overflow-x:hidden}
+#scan .actions,#scan .row{grid-template-columns:repeat(2,minmax(0,1fr))}
+#scan .actions button,#scan label{min-width:0;overflow-wrap:anywhere}
+#scanStatus.attention{padding:12px;background:#fff0d6;color:#763d00;border-radius:10px}
 </style></head><body><main><div class="top"><div><div class="brand">Lehmanns Keto</div><div class="sub" id="date"></div></div><b id="status" class="good">Keto ✓</b></div><nav class="tabs"><button data-tab="today" class="on">I dag</button><button data-tab="food">Mad</button><button data-tab="training">Træning</button><button data-tab="weight">Vægt</button></nav>
 <section id="today" class="panel on"><div class="grid"><div class="card metric"><small>Kcal</small><b id="kcal">0</b></div><div class="card metric"><small>Protein</small><b id="protein">0</b> g</div><div class="card metric"><small>Fedt</small><b id="fat">0</b> g</div><div class="card metric"><small>Kulhydrat</small><b id="carb">0</b> g<small>mål 25 · max 30</small></div><div class="card metric wide"><small>Fibre</small><b id="fiber">0</b> g</div></div><div class="card" style="margin-top:10px"><div style="display:flex;justify-content:space-between"><span>Kulhydrat</span><b id="carbtext">0 / 25 g</b></div><div class="progress" style="margin-top:8px"><div class="bar" id="bar"></div></div><small id="carbmsg" class="sub">God plads.</small></div><div class="actions"><button class="btn primary" data-go="food">+ Registrer mad</button><button class="btn" data-go="training">🏋️ Træning</button></div><h3>Dagens registreringer</h3><div id="daylist" class="list"></div></section>
 <section id="food" class="panel"><h2>Hvad har du spist?</h2>
@@ -35,7 +39,7 @@
 <div class="actions"><button class="btn" id="forget">Glem token</button><button class="btn primary" id="readPhoto">Aflæs foto</button></div>
 <p role="status" id="scanStatus"></p>
 <form id="review" hidden>
-<div class="row"><label><span id="amountLabel">Mængde (g)</span><input id="ramount" type="number" inputmode="decimal" min="0.1" step="0.1" required placeholder="fx 150"></label><label>Tal på etiketten pr.<select id="runit"><option value="g">100 g</option><option value="ml">100 ml</option></select></label></div>
+<div class="row"><label><span id="amountLabel">Mængde (g)</span><input id="ramount" type="number" inputmode="decimal" min="0.1" step="0.1" required placeholder="fx 150"></label><label>Tal på etiketten pr.<select id="runit" required><option value="">Vælg enhed</option><option value="g">100 g</option><option value="ml">100 ml</option></select></label></div>
 <p id="portionInfo" class="sub" aria-live="polite"></p>
 <label>Varenavn<input id="rname" required maxlength="100"></label>
 <div id="values"></div>
@@ -55,4 +59,4 @@
 <div class="actions"><button type="button" class="btn" id="editCancel">Annuller</button><button type="submit" class="btn primary" id="editSave">Gem ændring</button></div>
 </form>
 </dialog>
-<footer style="text-align:center;color:#8a938c;font-size:12px;padding:24px 0 8px">Lehmanns Keto · v3.5.8</footer><script src="app.js?v=358"></script><script>if("serviceWorker" in navigator){navigator.serviceWorker.register("./sw.js?v=358",{updateViaCache:"none"}).then(r=>r.update()).catch(()=>{})}</script></body></html>
+<footer style="text-align:center;color:#8a938c;font-size:12px;padding:24px 0 8px">Lehmanns Keto · v3.5.9</footer><script src="app.js?v=359"></script><script>if("serviceWorker" in navigator){navigator.serviceWorker.register("./sw.js?v=359",{updateViaCache:"none"}).then(r=>r.update()).catch(()=>{})}</script></body></html>
