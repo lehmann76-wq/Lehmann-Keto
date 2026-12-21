@@ -1,4 +1,4 @@
-const APP_VERSION='3.5.11';
+const APP_VERSION='3.5.12';
 const KEY='lehmanns-keto-v1';
 const defaults={foods:[],training:[],weights:[],saved:[{name:'Æg',unit:'stk',uw:60,k:143,p:12.6,f:9.5,c:.7,fi:0,source:'standard'},{name:'Hytteost 4,5 %',unit:'g',uw:1,k:98,p:11.5,f:4.5,c:2.8,fi:0,source:'label'},{name:'Kramer’s chokolade',unit:'portion',uw:30,k:394,p:72,f:7.6,c:6.7,fi:3.7,source:'label'},{name:'Arla mozzarella',unit:'g',uw:1,k:260,p:27,f:15,c:3.2,fi:0,source:'standard'},{name:'Flæskesvær',unit:'pose',uw:50,k:643,p:46,f:51,c:0,fi:0,source:'label'}],recent:[],preferred:{}};
 let S;try{S=JSON.parse(localStorage.getItem(KEY))||structuredClone(defaults)}catch{S=structuredClone(defaults)};S.saved??=structuredClone(defaults.saved);S.foods??=[];S.training??=[];S.weights??=[];S.recent??=[];S.preferred??={};
@@ -85,7 +85,9 @@ function addEditButton(container,entry){
   };
   container.append(button);
 }
-function renderDay(){const t=totals();$('kcal').textContent=fmt(t.k);$('protein').textContent=fmt(t.p);$('fat').textContent=fmt(t.f);$('carb').textContent=fmt(t.c);$('fiber').textContent=fmt(t.fi);$('carbtext').textContent=fmt(t.c)+' / 25 g';$('bar').style.width=Math.min(100,t.c/30*100)+'%';let m='God plads.',s='Keto ✓',cl='good';if(t.c>=30){m='Over din faste grænse på 30 g.';s='Over 30 g';cl='bad'}else if(t.c>=25){m='Over 25 g, men stadig under loftet.';s='Pas på';cl='warn'}else if(t.c>=20){m='Du nærmer dig 25 g.';s='Nær mål';cl='warn'}$('carbmsg').textContent=m;$('status').textContent=s;$('status').className=cl;const l=$('daylist');l.innerHTML='';const rows=[...S.foods.map((x,i)=>({kind:'foods',i,title:x.name,meta:`${x.meal} · ${x.display} · ${fmt(x.k)} kcal · K ${fmt(x.c)} g`})),...S.training.map((x,i)=>({kind:'training',i,title:'🏋️ '+x.type,meta:`${fmt(x.min)} min · ${fmt(x.kcal)} aktive kcal`}))];if(!rows.length){l.innerHTML='<span class="sub">Intet registreret.</span>';return}rows.forEach(x=>{const d=document.createElement('div');d.className='item';const a=document.createElement('div');a.innerHTML='<b></b><small></small>';a.querySelector('b').textContent=x.title;a.querySelector('small').textContent=x.meta;const b=document.createElement('button');b.className='delete';b.textContent='×';b.addEventListener('click',()=>{S[x.kind].splice(x.i,1);save();render()});if(x.kind==='foods')addEditButton(a,S.foods[x.i]);b.setAttribute('aria-label','Slet '+x.title);d.append(a,b);l.append(d)})}
+function renderDay(){const t=totals();$('kcal').textContent=fmt(t.k);$('protein').textContent=fmt(t.p);$('fat').textContent=fmt(t.f);$('carb').textContent=fmt(t.c);$('fiber').textContent=fmt(t.fi);$('carbtext').textContent=fmt(t.c)+' / 25 g';$('bar').style.width=Math.min(100,t.c/30*100)+'%';let m='God plads.',s='Keto ✓',cl='good';if(t.c>=30){m='Over din faste grænse på 30 g.';s='Over 30 g';cl='bad'}else if(t.c>=25){m='Over 25 g, men stadig under loftet.';s='Pas på';cl='warn'}else if(t.c>=20){m='Du nærmer dig 25 g.';s='Nær mål';cl='warn'}$('carbmsg').textContent=m;$('status').textContent=s;$('status').className=cl;const l=$('daylist');l.innerHTML='';const rows=[...S.foods.map((x,i)=>({kind:'foods',i,title:x.name,meta:`${x.meal} · ${x.display} · ${fmt(x.k)} kcal · K ${fmt(x.c)} g`})),...S.training.map((x,i)=>({kind:'training',i,title:'🏋️ '+x.type,meta:`${fmt(x.min)} min · ${fmt(x.kcal)} aktive kcal`}))];if(!rows.length){l.innerHTML='<span class="sub">Intet registreret.</span>';return}rows.forEach(x=>{const d=document.createElement('div');d.className='item';const a=document.createElement('div');a.innerHTML='<b></b><small></small>';a.querySelector('b').textContent=x.title;a.querySelector('small').textContent=x.meta;const b=document.createElement('button');b.className='delete';b.textContent='×';b.addEventListener('click',()=>{
+  if(x.kind==='foods'&&!confirm('Er du sikker på, at du vil slette denne madregistrering?\n'+x.title+' · '+x.meta))return;
+  S[x.kind].splice(x.i,1);save();render()});if(x.kind==='foods')addEditButton(a,S.foods[x.i]);b.setAttribute('aria-label','Slet '+x.title);d.append(a,b);l.append(d)})}
 function renderQuick(){const q=$('quickfoods');q.innerHTML='';S.saved.slice(0,6).forEach(x=>{const b=document.createElement('button');b.className='quick';b.innerHTML='<b></b><small></small>';b.querySelector('b').textContent=x.name;b.querySelector('small').textContent=x.unit==='g'?'angiv gram':'pr. '+x.unit;b.addEventListener('click',()=>load(x));q.append(b)});const c=$('recentchips');c.innerHTML='';const names=[...new Set(S.recent.map(x=>x.name))].slice(0,6);if(!names.length)names.push('Æg','Piskefløde 38 %','Hytteost 4,5 %');names.forEach(n=>{const x=S.recent.find(y=>y.name===n)||S.saved.find(y=>y.name===n)||COMMON_FOODS.find(y=>y.name===n);if(!x)return;const b=document.createElement('button');b.className='chip';b.textContent=n;b.addEventListener('click',()=>{selectProduct(x);$('smartinput').value=n});c.append(b)})}
 function load(x){reviewedFood=null;$('fname').value=x.name;$('unit').value=x.unit||'g';$('uweight').value=x.uw||1;$('nk').value=x.k;$('np').value=x.p;$('nf').value=x.f;$('nc').value=x.c;$('nfi').value=x.fi||0;$('amount').value=1;$('foodtitle').textContent=x.name;unitUI();$('foodmsg').textContent='Klar — vælg mængde og tryk Tilføj.';$('foodform').scrollIntoView({behavior:'smooth'})}
 function foodPortion(){
@@ -149,14 +151,14 @@ $('trainform').addEventListener('submit',e=>{e.preventDefault();S.training.push(
   b.textContent='×';
   b.setAttribute('aria-label','Slet '+label);
   b.addEventListener('click',()=>{
-    if(!confirm('Vil du slette denne registrering?\n'+label))return;
+    if(!confirm('Er du sikker på, at du vil slette denne registrering?\n'+label))return;
     S.weights.splice(i,1);
     save();
     $('wmsg').textContent='';
     renderWeights();
   });
   d.append(b);
-  l.append(d)})}function render(){renderDay();renderQuick();renderWeights()}unitUI();render();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js?v=3511',{updateViaCache:'none'});
+  l.append(d)})}function render(){renderDay();renderQuick();renderWeights()}unitUI();render();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js?v=3512',{updateViaCache:'none'});
 
 
 let searchTimer=null,currentResults=[],searchSeq=0;
