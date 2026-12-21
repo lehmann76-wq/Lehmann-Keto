@@ -1,4 +1,4 @@
-const APP_VERSION='3.6.0';
+const APP_VERSION='3.6.1';
 const KEY='lehmanns-keto-v1';
 const defaults={foods:[],training:[],weights:[],saved:[{name:'Æg',unit:'stk',uw:60,k:143,p:12.6,f:9.5,c:.7,fi:0,source:'standard'},{name:'Hytteost 4,5 %',unit:'g',uw:1,k:98,p:11.5,f:4.5,c:2.8,fi:0,source:'label'},{name:'Kramer’s chokolade',unit:'portion',uw:30,k:394,p:72,f:7.6,c:6.7,fi:3.7,source:'label'},{name:'Arla mozzarella',unit:'g',uw:1,k:260,p:27,f:15,c:3.2,fi:0,source:'standard'},{name:'Flæskesvær',unit:'pose',uw:50,k:643,p:46,f:51,c:0,fi:0,source:'label'}],recent:[],preferred:{}};
 let S;try{S=JSON.parse(localStorage.getItem(KEY))||structuredClone(defaults)}catch{S=structuredClone(defaults)};S.saved??=structuredClone(defaults.saved);S.foods??=[];S.training??=[];S.weights??=[];S.recent??=[];S.preferred??={};
@@ -54,9 +54,36 @@ function refresh(){
   $('date').textContent=dayName(today());
   legacyView();trainingView();weekView();
 }
+const entryDates=['foodDate','mealDate','trainingDate'];
+function entryDay(id){
+  const field=$(id);
+  field.max=today();
+  if(!field.reportValidity()||!validDay(field.value)||field.value>today())return null;
+  return field.value;
+}
+function afterEntry(id,day){
+  $(id).value=today();
+  if(id==='mealDate')$('foodDate').value=today();
+  if(day===today()){go('today');return}
+  weekStart=monday(day);
+  go('overview');
+  $('weekDate').value=day;
+  const item=$('days').querySelector('[data-day="'+day+'"]');
+  item.open=true;
+  item.scrollIntoView({block:'center'});
+}
+function resetFood(){
+  const date=$('foodDate').value;
+  $('foodform').reset();
+  $('foodDate').value=date||today();
+}
 function rollover(){
   const next=today();if(activeDay===next)return;
   if($('weightDate').value===activeDay)$('weightDate').value=next;
+  for(const id of entryDates){
+    if($(id).value===activeDay)$(id).value=next;
+    $(id).max=next;
+  }
   activeDay=next;weekStart=monday(next);$('weightDate').max=next;
   $('wmsg').textContent=new Date().getDay()===2&&!S.weights.some(w=>weightDay(w)===next)?'📌 Det er tirsdag — husk kontrolvejning i dag.':'';
   render();if($('meals').classList.contains('on'))renderMeals();
@@ -83,6 +110,7 @@ function removeTraining(x){
 }
 function editTraining(x){
   const dialog=$('trainingEdit'),form=$('trainform').cloneNode(true);
+  form.querySelector('#trainingDate').closest('label').remove();
   form.id='sessionForm';form.prepend(node('h2','Ret træning · '+shortDate(x.day)));
   const fields={ttype:'type',tmin:'min',tkcal:'kcal',tsets:'sets',tvol:'vol'};
   for(const f of form.querySelectorAll('input,select')){
@@ -143,20 +171,28 @@ function weekView(){
     }
     if(foods.length)details.append(action('Kopiér måltid',()=>{go('meals');renderMeals(day)}));
     for(const x of training)details.append(row(x.type,sessionText(x),action('Ret træning',()=>editTraining(x)),action('Slet',()=>removeTraining(x))));
-    if(!foods.length&&!training.length)summary.onclick=e=>e.preventDefault();
+    details.dataset.day=day;
+    if(day<=today()){
+      const buttons=node('div','','stack');
+      for(const [panel,title] of [['food','Tilføj mad'],['training','Tilføj træning']]){
+        buttons.append(action(title,()=>{$(panel+'Date').value=day;go(panel)}));
+      }
+      details.append(buttons);
+    }else summary.onclick=e=>e.preventDefault();
     days.append(details);
   }
 }
 function addMeal(items,kind){
-  if(!items.length)return;
-  if(changeDiary(()=>S.foods.push(...items.map(x=>({...x,day:today(),meal:kind||x.meal})))))go('today');
+  const day=entryDay('mealDate');
+  if(!items.length||!day)return;
+  if(changeDiary(()=>S.foods.push(...items.map(x=>({...x,day,meal:kind||x.meal})))))afterEntry('mealDate',day);
 }
 function renderMeals(selected){
   const list=$('favorites'),dates=$('mealDay');
   list.replaceChildren();dates.replaceChildren();$('mealMsg').textContent='';
   for(const fav of S.meals){
     const card=node('div','','card');
-    card.append(row(fav.name,fav.items.map(x=>x.name+' '+x.display).join(' · '),action('Tilføj i dag',()=>addMeal(fav.items)),action('Fjern',()=>{
+    card.append(row(fav.name,fav.items.map(x=>x.name+' '+x.display).join(' · '),action('Tilføj',()=>addMeal(fav.items)),action('Fjern',()=>{
       if(confirm('Fjern favoritten '+fav.name+'? Registrerede måltider bevares.')){
         changeDiary(()=>{S.meals=S.meals.filter(m=>m!==fav)});renderMeals();
       }
@@ -307,6 +343,7 @@ async function scanCode(file){
   finally{URL.revokeObjectURL(url)}
 }
 function setupDiary(){
+  for(const id of entryDates)$(id).max=$(id).value=today();
   $('weightDate').max=$('weightDate').value=today();
   $('weekDate').max=today();
   $('weekDate').onchange=()=>{if($('weekDate').value&&$('weekDate').validity.valid){weekStart=monday($('weekDate').value);weekView()}};
@@ -335,7 +372,7 @@ function setupDiary(){
   setInterval(rollover,15000);
 }
 
-function go(id){window.scrollTo(0,0);document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('on',x.id===id));document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('on',x.dataset.tab===(id==='meals'?'food':id)));if(id==='meals')renderMeals();if(id==='overview')weekView();if(id==='food')setTimeout(()=>$('smartinput').focus(),80)}document.querySelectorAll('[data-tab]').forEach(x=>x.addEventListener('click',()=>go(x.dataset.tab)));document.querySelectorAll('[data-go]').forEach(x=>x.addEventListener('click',()=>go(x.dataset.go)));
+function go(id){const fromFood=$('food').classList.contains('on');window.scrollTo(0,0);document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('on',x.id===id));document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('on',x.dataset.tab===(id==='meals'?'food':id)));if(id==='meals'){$('mealDate').value=fromFood?$('foodDate').value:today();renderMeals();}if(id==='overview')weekView();if(id==='food')setTimeout(()=>$('smartinput').focus(),80)}document.querySelectorAll('[data-tab]').forEach(x=>x.addEventListener('click',()=>go(x.dataset.tab)));document.querySelectorAll('[data-go]').forEach(x=>x.addEventListener('click',()=>go(x.dataset.go)));
 function totals(){return S.foods.filter(x=>x.day===today()).reduce((a,x)=>({k:a.k+x.k,p:a.p+x.p,f:a.f+x.f,c:a.c+x.c,fi:a.fi+x.fi}),{k:0,p:0,f:0,c:0,fi:0})}
 // Older diary entries keep the amount only in the localized display string.
 function portionOf(entry){
@@ -432,7 +469,7 @@ function showFoodPortion(){
 }
 $('foodform').addEventListener('input',showFoodPortion);
 $('foodform').addEventListener('change',showFoodPortion);
-function unitUI(){showFoodPortion();$('uwrap').classList.toggle('hidden',['g','ml'].includes($('unit').value))}$('unit').addEventListener('change',unitUI);$('details').addEventListener('click',()=>$('nutrition').classList.toggle('show'));$('newfood').addEventListener('click',()=>{reviewedFood=null;$('foodform').reset();$('amount').value=1;$('foodtitle').textContent='Ny fødevare';$('nutrition').classList.add('show');unitUI();$('fname').focus()});$('camera').addEventListener('click',()=>$('cameraFile').click());
+function unitUI(){showFoodPortion();$('uwrap').classList.toggle('hidden',['g','ml'].includes($('unit').value))}$('unit').addEventListener('change',unitUI);$('details').addEventListener('click',()=>$('nutrition').classList.toggle('show'));$('newfood').addEventListener('click',()=>{reviewedFood=null;resetFood();$('amount').value=1;$('foodtitle').textContent='Ny fødevare';$('nutrition').classList.add('show');unitUI();$('fname').focus()});$('camera').addEventListener('click',()=>$('cameraFile').click());
 function showUndo(){/* fjernet i v3.4 */}
 let reviewedFood=null;
 function rememberPhoto(){
@@ -465,13 +502,13 @@ function renderPhotos(){
 }
 renderPhotos();
 function addRecent(x){S.recent=S.recent.filter(y=>y.name!==x.name);S.recent.unshift({...x});S.recent=S.recent.slice(0,20)}
-$('foodform').addEventListener('submit',e=>{e.preventDefault();const name=$('fname').value.trim(),a=num('amount'),u=$('unit').value;if(!name||!a)return;const obj={day:today(),name,meal:$('meal').value,...foodPortion()};S.foods.push(obj);rememberPhoto();if($('favorite').checked&&!S.saved.some(x=>x.name.toLowerCase()===name.toLowerCase()))S.saved.push({name,unit:u,uw:['g','ml'].includes(u)?1:num('uweight'),k:num('nk'),p:num('np'),f:num('nf'),c:num('nc'),fi:num('nfi')});addRecent({name,unit:u,uw:['g','ml'].includes(u)?1:num('uweight'),k:num('nk'),p:num('np'),f:num('nf'),c:num('nc'),fi:num('nfi')});save();render();go('today')});
-$('trainform').addEventListener('submit',e=>{e.preventDefault();S.training.push({day:today(),type:$('ttype').value,min:num('tmin'),kcal:num('tkcal'),sets:num('tsets'),vol:num('tvol')});
+$('foodform').addEventListener('submit',e=>{e.preventDefault();const name=$('fname').value.trim(),a=num('amount'),u=$('unit').value;if(!name||!a)return;const day=entryDay('foodDate');if(!day)return;const obj={day,name,meal:$('meal').value,...foodPortion()};S.foods.push(obj);rememberPhoto();if($('favorite').checked&&!S.saved.some(x=>x.name.toLowerCase()===name.toLowerCase()))S.saved.push({name,unit:u,uw:['g','ml'].includes(u)?1:num('uweight'),k:num('nk'),p:num('np'),f:num('nf'),c:num('nc'),fi:num('nfi')});addRecent({name,unit:u,uw:['g','ml'].includes(u)?1:num('uweight'),k:num('nk'),p:num('np'),f:num('nf'),c:num('nc'),fi:num('nfi')});save();render();afterEntry('foodDate',day)});
+$('trainform').addEventListener('submit',e=>{e.preventDefault();const day=entryDay('trainingDate');if(!day)return;S.training.push({day,type:$('ttype').value,min:num('tmin'),kcal:num('tkcal'),sets:num('tsets'),vol:num('tvol')});
   save();
   if($('ttype').value==='LOOP'){
     for(const id of ['tmin','tkcal','tsets','tvol']) $(id).value='';
   }
-  render();go('today')});const dlabel=()=>new Intl.DateTimeFormat('da-DK',{day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date());$('weightform').addEventListener('submit',e=>{e.preventDefault();const v=Number($('wval').value);if(!Number.isFinite(v)||v<40||v>200){$('wmsg').textContent='Indtast en gyldig vægt.';return}if(!registerWeight({v}))return;$('wval').value='';save();renderWeights()});$('noweight').addEventListener('click',()=>{if(!registerWeight({none:true}))return;$('wmsg').textContent='Ingen vægt registreret.';save();renderWeights()});
+  render();afterEntry('trainingDate',day)});const dlabel=()=>new Intl.DateTimeFormat('da-DK',{day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date());$('weightform').addEventListener('submit',e=>{e.preventDefault();const v=Number($('wval').value);if(!Number.isFinite(v)||v<40||v>200){$('wmsg').textContent='Indtast en gyldig vægt.';return}if(!registerWeight({v}))return;$('wval').value='';save();renderWeights()});$('noweight').addEventListener('click',()=>{if(!registerWeight({none:true}))return;$('wmsg').textContent='Ingen vægt registreret.';save();renderWeights()});
 function editWeight(entry){
   const dialog=$('weightEditDialog'), input=$('weightValue'), error=$('weightError');
   const current=localStorage.getItem(KEY);
@@ -526,7 +563,7 @@ function renderWeights(){weightTrend();const l=$('weightlist');l.innerHTML='';if
     renderWeights();
   });
   d.append(b);
-  l.append(d)})}function render(){renderDay();renderQuick();renderWeights()}setupDiary();unitUI();render();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js?v=360',{updateViaCache:'none'});
+  l.append(d)})}function render(){renderDay();renderQuick();renderWeights()}setupDiary();unitUI();render();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js?v=361',{updateViaCache:'none'});
 
 
 let searchTimer=null,currentResults=[],searchSeq=0;
@@ -755,7 +792,7 @@ if(new Date().getDay()===2 && !S.weights.some(w=>weightDay(w)===today())){$('wms
     verifyEnergy();
     if(!review.reportValidity()) return;
     reviewedFood=$('rememberPhoto').checked?{name:$('rname').value.trim(),unit:$('runit').value,uw:1,source:'label',...Object.fromEntries(Object.keys(fields).map(k=>[k,$('r'+k).valueAsNumber]))}:null;
-    $('foodform').reset();
+    resetFood();
     $('fname').value = $('rname').value.trim();
     $('unit').value = $('runit').value;
     $('amount').value = $('ramount').value;
