@@ -1,4 +1,4 @@
-const APP_VERSION='3.5.7';
+const APP_VERSION='3.5.8';
 const KEY='lehmanns-keto-v1';
 const defaults={foods:[],training:[],weights:[],saved:[{name:'Æg',unit:'stk',uw:60,k:143,p:12.6,f:9.5,c:.7,fi:0,source:'standard'},{name:'Hytteost 4,5 %',unit:'g',uw:1,k:98,p:11.5,f:4.5,c:2.8,fi:0,source:'label'},{name:'Kramer’s chokolade',unit:'portion',uw:30,k:394,p:72,f:7.6,c:6.7,fi:3.7,source:'label'},{name:'Arla mozzarella',unit:'g',uw:1,k:260,p:27,f:15,c:3.2,fi:0,source:'standard'},{name:'Flæskesvær',unit:'pose',uw:50,k:643,p:46,f:51,c:0,fi:0,source:'label'}],recent:[],preferred:{}};
 let S;try{S=JSON.parse(localStorage.getItem(KEY))||structuredClone(defaults)}catch{S=structuredClone(defaults)};S.saved??=structuredClone(defaults.saved);S.foods??=[];S.training??=[];S.weights??=[];S.recent??=[];S.preferred??={};
@@ -142,7 +142,7 @@ function renderPhotos(){
 renderPhotos();
 function addRecent(x){S.recent=S.recent.filter(y=>y.name!==x.name);S.recent.unshift({...x});S.recent=S.recent.slice(0,20)}
 $('foodform').addEventListener('submit',e=>{e.preventDefault();const name=$('fname').value.trim(),a=num('amount'),u=$('unit').value;if(!name||!a)return;const obj={name,meal:$('meal').value,...foodPortion()};S.foods.push(obj);rememberPhoto();if($('favorite').checked&&!S.saved.some(x=>x.name.toLowerCase()===name.toLowerCase()))S.saved.push({name,unit:u,uw:['g','ml'].includes(u)?1:num('uweight'),k:num('nk'),p:num('np'),f:num('nf'),c:num('nc'),fi:num('nfi')});addRecent({name,unit:u,uw:['g','ml'].includes(u)?1:num('uweight'),k:num('nk'),p:num('np'),f:num('nf'),c:num('nc'),fi:num('nfi')});save();render();go('today')});
-$('trainform').addEventListener('submit',e=>{e.preventDefault();S.training.push({type:$('ttype').value,min:num('tmin'),kcal:num('tkcal'),sets:num('tsets'),vol:num('tvol')});save();render();go('today')});const dlabel=()=>new Intl.DateTimeFormat('da-DK',{day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date());$('weightform').addEventListener('submit',e=>{e.preventDefault();const v=Number($('wval').value);if(!Number.isFinite(v)||v<40||v>200){$('wmsg').textContent='Indtast en gyldig vægt.';return}S.weights.unshift({date:dlabel(),v});$('wval').value='';save();renderWeights()});$('noweight').addEventListener('click',()=>{S.weights.unshift({date:dlabel(),none:true});$('wmsg').textContent='Ingen vægt registreret.';save();renderWeights()});function renderWeights(){const l=$('weightlist');l.innerHTML='';if(!S.weights.length){l.innerHTML='<span class="sub">Ingen kontrolvejninger endnu.</span>';return}S.weights.forEach(x=>{const d=document.createElement('div');d.className='item';d.textContent=x.none?`${x.date} · Ingen vægt`:`${x.date} · ${fmt(x.v)} kg · ${x.v>=69&&x.v<=71?'🟢 I målzonen':x.v>71?'🟡 Over målzonen':'🟡 Under målzonen'}`;l.append(d)})}function render(){renderDay();renderQuick();renderWeights()}unitUI();render();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js?v=357',{updateViaCache:'none'});
+$('trainform').addEventListener('submit',e=>{e.preventDefault();S.training.push({type:$('ttype').value,min:num('tmin'),kcal:num('tkcal'),sets:num('tsets'),vol:num('tvol')});save();render();go('today')});const dlabel=()=>new Intl.DateTimeFormat('da-DK',{day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date());$('weightform').addEventListener('submit',e=>{e.preventDefault();const v=Number($('wval').value);if(!Number.isFinite(v)||v<40||v>200){$('wmsg').textContent='Indtast en gyldig vægt.';return}S.weights.unshift({date:dlabel(),v});$('wval').value='';save();renderWeights()});$('noweight').addEventListener('click',()=>{S.weights.unshift({date:dlabel(),none:true});$('wmsg').textContent='Ingen vægt registreret.';save();renderWeights()});function renderWeights(){const l=$('weightlist');l.innerHTML='';if(!S.weights.length){l.innerHTML='<span class="sub">Ingen kontrolvejninger endnu.</span>';return}S.weights.forEach(x=>{const d=document.createElement('div');d.className='item';d.textContent=x.none?`${x.date} · Ingen vægt`:`${x.date} · ${fmt(x.v)} kg · ${x.v>=69&&x.v<=71?'🟢 I målzonen':x.v>71?'🟡 Over målzonen':'🟡 Under målzonen'}`;l.append(d)})}function render(){renderDay();renderQuick();renderWeights()}unitUI();render();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js?v=358',{updateViaCache:'none'});
 
 
 let searchTimer=null,currentResults=[],searchSeq=0;
@@ -242,12 +242,38 @@ if(new Date().getDay()===2 && !S.weights.some(w=>w.date===dlabel())){$('wmsg').t
     active = null;
     $('readPhoto').disabled = false;
   }
-  $('forget').onclick = () => {
+  // Opt in only. Keep the credential separate from food and search data.
+  const tokenKey='lehmann-keto.scan-token.v1';
+  const access=$('access'), remember=$('rememberToken'), note=$('tokenNote');
+  function storedToken(){
+    try { return localStorage.getItem(tokenKey)||''; } catch { return ''; }
+  }
+  function tokenUI(){
+    const saved=!!storedToken();
+    remember.checked=saved;
+    $('tokenEntry').hidden=saved;
+    note.textContent=saved?'Token gemt på denne enhed. Vælg Glem token for at skifte.':'Kun på din egen enhed. Token gemmes efter godkendt adgang i browserens lokale lager.';
+  }
+  function forgetToken(){
     stop();
-    $('access').value = '';
-    status.textContent = 'Token fjernet.';
+    access.value='';
+    try { localStorage.removeItem(tokenKey); } catch {
+      note.textContent='Kunne ikke slette token. Tjek browserens indstillinger.';
+      return;
+    }
+    tokenUI();
+    status.textContent='Token fjernet.';
+  }
+  $('forget').onclick=forgetToken;
+  remember.onchange=()=>{
+    if(!remember.checked && storedToken()) forgetToken();
   };
-  window.addEventListener('pagehide',()=>$('forget').click());
+  window.addEventListener('pagehide',()=>{stop(); access.value='';});
+  window.addEventListener('pageshow',tokenUI);
+  window.addEventListener('storage',event=>{
+    if(event.key===tokenKey || event.key===null){stop();access.value='';tokenUI();}
+  });
+  tokenUI();
   $('cancelScan').onclick = () => dialog.close();
   dialog.onclose = () => {
     stop();
@@ -276,7 +302,7 @@ if(new Date().getDay()===2 && !S.weights.some(w=>w.date===dlabel())){$('wmsg').t
     return new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.84));
   }
   $('readPhoto').onclick = async () => {
-    const token = $('access').value.trim();
+    const token = storedToken() || access.value.trim();
     if (!token) {status.textContent='Indtast token først.';return;}
     const task = active = new AbortController();
     const timer = setTimeout(()=>task.abort(),45000);
@@ -292,8 +318,23 @@ if(new Date().getDay()===2 && !S.weights.some(w=>w.date===dlabel())){$('wmsg').t
         body,signal:task.signal,credentials:'omit',redirect:'error',cache:'no-store'
       });
       if (active!==task) return;
+      if(res.status===401){
+        forgetToken();
+        status.textContent='Token blev afvist. Indtast det igen.';
+        return;
+      }
+      if((res.ok || res.status===422 || res.status===502) && remember.checked && !storedToken() && access.value.trim()===token){
+        try {
+          localStorage.setItem(tokenKey,token);
+          access.value='';
+          tokenUI();
+        } catch {
+          remember.checked=false;
+          note.textContent='Kunne ikke gemme token. Det bruges kun, mens appen er åben.';
+        }
+      }
       if (!res.ok) {
-        status.textContent = ({401:'Kontrollér dit token.',422:'Kunne ikke læse etiketten. Prøv et tydeligere foto.',502:'Billedmodellen svarede ikke.'})[res.status] || 'Aflæsning mislykkedes ('+res.status+').';
+        status.textContent = ({422:'Kunne ikke læse etiketten. Prøv et tydeligere foto.',502:'Billedmodellen svarede ikke.'})[res.status] || 'Aflæsning mislykkedes ('+res.status+').';
         return;
       }
       const data = await res.json();
