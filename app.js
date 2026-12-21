@@ -1,3 +1,4 @@
+const APP_VERSION='3.2';
 const KEY='lehmanns-keto-v1';
 const defaults={foods:[],training:[],weights:[],saved:[{name:'Æg',unit:'stk',uw:60,k:143,p:12.6,f:9.5,c:.7,fi:0,source:'standard'},{name:'Hytteost 4,5 %',unit:'g',uw:1,k:98,p:11.5,f:4.5,c:2.8,fi:0,source:'label'},{name:'Kramer’s chokolade',unit:'portion',uw:30,k:394,p:72,f:7.6,c:6.7,fi:3.7,source:'label'},{name:'Arla mozzarella',unit:'g',uw:1,k:260,p:27,f:15,c:3.2,fi:0,source:'standard'},{name:'Flæskesvær',unit:'pose',uw:50,k:643,p:46,f:51,c:0,fi:0,source:'label'}],recent:[],preferred:{}};
 let S;try{S=JSON.parse(localStorage.getItem(KEY))||structuredClone(defaults)}catch{S=structuredClone(defaults)};S.saved??=structuredClone(defaults.saved);S.foods??=[];S.training??=[];S.weights??=[];S.recent??=[];S.preferred??={};
