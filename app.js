@@ -1,4 +1,4 @@
-const APP_VERSION='3.6.1';
+const APP_VERSION='3.6.2';
 const KEY='lehmanns-keto-v1';
 const defaults={foods:[],training:[],weights:[],saved:[{name:'Æg',unit:'stk',uw:60,k:143,p:12.6,f:9.5,c:.7,fi:0,source:'standard'},{name:'Hytteost 4,5 %',unit:'g',uw:1,k:98,p:11.5,f:4.5,c:2.8,fi:0,source:'label'},{name:'Kramer’s chokolade',unit:'portion',uw:30,k:394,p:72,f:7.6,c:6.7,fi:3.7,source:'label'},{name:'Arla mozzarella',unit:'g',uw:1,k:260,p:27,f:15,c:3.2,fi:0,source:'standard'},{name:'Flæskesvær',unit:'pose',uw:50,k:643,p:46,f:51,c:0,fi:0,source:'label'}],recent:[],preferred:{}};
 let S;try{S=JSON.parse(localStorage.getItem(KEY))||structuredClone(defaults)}catch{S=structuredClone(defaults)};S.saved??=structuredClone(defaults.saved);S.foods??=[];S.training??=[];S.weights??=[];S.recent??=[];S.preferred??={};
@@ -145,6 +145,59 @@ function trainingView(){
     card.append(row(shortDate(x.day)+' · '+x.type,sessionText(x),action('Ret træning',()=>editTraining(x)),del));list.append(card);
   }
 }
+const nutrients=[['k','Energi','kcal'],['c','Kulhydrat','g'],['p','Protein','g'],['f','Fedt','g'],['fi','Fibre','g']];
+function goalsFor(day){
+  let selected={from:'',c:25};
+  for(const item of S.goalHistory||[])if(item.from<=day&&item.from>selected.from)selected=item;
+  return selected;
+}
+function renderFoodWeek(food,count){
+  const goals=goalsFor(weekStart),box=$('foodFigures');
+  box.replaceChildren();
+  $('weekCoverage').textContent='Mad registreret på '+count+' af 7 dage'+(weekStart===monday(today())?' · Ugen er i gang':'');
+  for(const [key,title,unit] of nutrients){
+    const value=Number(sum(food,key).toFixed(1)),target=Number(((goals[key]||(key==='c'?25:0))*7).toFixed(1));
+    const figure=node('div','','figure'),line=node('div','','goalNumbers');
+    line.append(node('b',title),node('span',fmt(value)+(target?' / '+fmt(target):'')+' '+unit));
+    figure.append(line);
+    if(target){
+      const diff=Number((target-value).toFixed(1)),percent=value/target*100;
+      const track=node('div','','progress'),bar=node('div','','bar'+(diff<0?' above':''));
+      bar.style.width=Math.min(100,percent)+'%';track.append(bar);
+      const note=diff===0?'Ugemål nået':fmt(Math.abs(diff))+' '+unit+(diff<0?' over målet':weekStart===monday(today())?' til målet':' under målet');
+      figure.append(track,node('small',fmt(percent)+' % · '+note));
+    }else figure.append(node('small','Intet mål angivet'));
+    box.append(figure);
+  }
+}
+function setupGoals(){
+  const dialog=$('goalsDialog');
+  let from;
+  for(const [key,title,unit] of nutrients){
+    const label=node('label',title+' ('+unit+')'),field=node('input');
+    field.id='goal-'+key;field.type='number';field.inputMode='decimal';field.min='0.1';field.max='999999';field.step='0.1';
+    field.placeholder=key==='c'?'25':'Valgfrit';label.append(field);$('goalInputs').append(label);
+  }
+  $('editGoals').onclick=()=>{
+    from=weekStart;
+    const values=goalsFor(from);
+    $('effective').textContent='Gælder fra mandag '+shortDate(from)+' og frem til næste målændring. Tidligere uger bevares.';
+    for(const [key] of nutrients)$('goal-'+key).value=values[key]??'';
+    dialog.showModal();
+  };
+  $('cancelGoals').onclick=()=>dialog.close();
+  $('goalForm').onsubmit=e=>{
+    e.preventDefault();
+    const item={from};
+    for(const [key] of nutrients){
+      const input=$('goal-'+key);
+      if(input.value)item[key]=input.valueAsNumber;
+    }
+    item.c??=25;
+    if(changeDiary(()=>{S.goalHistory=[...(S.goalHistory||[]).filter(g=>g.from!==from),item]}))dialog.close();
+  };
+}
+
 function weekView(){
   const dates=Array.from({length:7},(_,i)=>shift(weekStart,i)),food=S.foods.filter(x=>dates.includes(x.day)),train=S.training.filter(x=>dates.includes(x.day));
   const count=new Set(food.map(x=>x.day)).size,stats=$('weekStats'),days=$('days');
@@ -152,6 +205,7 @@ function weekView(){
   $('weekLabel').textContent=shortDate(weekStart).slice(0,5)+' – '+shortDate(dates[6]);
   $('nextWeek').disabled=weekStart>=monday(today());
   stats.replaceChildren();days.replaceChildren();
+  renderFoodWeek(food,count);
   const grid=node('div','','summaryGrid');
   for(const [key,title,unit] of [['k','Energi',' kcal'],['c','Kulhydrat',' g'],['p','Protein',' g'],['f','Fedt',' g']]){
     const cell=node('div',title,'card');cell.append(node('strong',count?fmt(sum(food,key)/count)+unit:'–'));grid.append(cell);
@@ -278,6 +332,13 @@ function readBackup(text){
   const str=v=>typeof v==='string'&&v.trim().length>0;
   const nums=(x,keys)=>keys.every(k=>Number.isFinite(x[k])&&x[k]>=0);
   const food=x=>str(x.name)&&str(x.meal)&&str(x.display)&&nums(x,['k','p','c','f','fi'])&&(!x.day||validDay(x.day));
+  if(s.goalHistory!==undefined){
+    check(Array.isArray(s.goalHistory));
+    for(const g of s.goalHistory){
+      check(validDay(g.from)&&monday(g.from)===g.from);
+      for(const [key] of nutrients)check(g[key]==null||(Number.isFinite(g[key])&&g[key]>=0.1&&g[key]<=999999));
+    }
+  }
   check(s.foods.every(food));
   for(const x of [...s.saved,...s.recent,...(s.photoFoods||[])])check(str(x.name));
   for(const m of s.meals)check(str(m.name)&&Array.isArray(m.items)&&m.items.length&&m.items.every(food));
@@ -343,6 +404,7 @@ async function scanCode(file){
   finally{URL.revokeObjectURL(url)}
 }
 function setupDiary(){
+  setupGoals();
   for(const id of entryDates)$(id).max=$(id).value=today();
   $('weightDate').max=$('weightDate').value=today();
   $('weekDate').max=today();
@@ -443,7 +505,15 @@ function addEditButton(container,entry){
   };
   container.append(button);
 }
-function renderDay(){refresh();const t=totals();$('remaining').textContent=t.c<=25?fmt(25-t.c)+' g tilbage til målet':fmt(t.c-25)+' g over målet';$('kcal').textContent=fmt(t.k);$('protein').textContent=fmt(t.p);$('fat').textContent=fmt(t.f);$('carb').textContent=fmt(t.c);$('fiber').textContent=fmt(t.fi);$('carbtext').textContent=fmt(t.c)+' / 25 g';$('bar').style.width=Math.min(100,t.c/30*100)+'%';let m='God plads.',s='Keto ✓',cl='good';if(t.c>=30){m='Over din faste grænse på 30 g.';s='Over 30 g';cl='bad'}else if(t.c>=25){m='Over 25 g, men stadig under loftet.';s='Pas på';cl='warn'}else if(t.c>=20){m='Du nærmer dig 25 g.';s='Nær mål';cl='warn'}$('carbmsg').textContent=m;$('status').textContent=s;$('status').className=cl;const l=$('daylist');l.innerHTML='';const rows=[...S.foods.map((x,i)=>({kind:'foods',i,title:x.name,meta:`${x.meal} · ${x.display} · ${fmt(x.k)} kcal · K ${fmt(x.c)} g`})),...S.training.map((x,i)=>({kind:'training',i,title:'🏋️ '+x.type,meta:`${fmt(x.min)} min · ${fmt(x.kcal)} aktive kcal`}))].filter(x=>S[x.kind][x.i].day===today());if(!rows.length){l.innerHTML='<span class="sub">Intet registreret.</span>';return}rows.forEach(x=>{const d=document.createElement('div');d.className='item';const a=document.createElement('div');a.innerHTML='<b></b><small></small>';a.querySelector('b').textContent=x.title;a.querySelector('small').textContent=x.meta;const b=document.createElement('button');b.className='delete';b.textContent='×';b.addEventListener('click',()=>{
+function renderDay(){refresh();const t=totals(),carb=goalsFor(today()).c||25;
+  $('carbGoal').textContent='mål '+fmt(carb)+(carb===25?' · max 30':' g');
+  $('remaining').textContent=t.c<=carb?fmt(carb-t.c)+' g tilbage til målet':fmt(t.c-carb)+' g over målet';$('kcal').textContent=fmt(t.k);$('protein').textContent=fmt(t.p);$('fat').textContent=fmt(t.f);$('carb').textContent=fmt(t.c);$('fiber').textContent=fmt(t.fi);$('carbtext').textContent=fmt(t.c)+' / '+fmt(carb)+' g';
+  $('bar').style.width=Math.min(100,t.c/(carb===25?30:carb)*100)+'%';
+  let m='God plads.',s=carb===25?'Keto ✓':fmt(t.c)+' / '+fmt(carb)+' g',cl='good';
+  if(carb===25&&t.c>=30){m='Grænsen på 30 g er nået.';s=t.c===30?'30 g':'Over 30 g';cl='bad'}
+  else if(t.c>=carb){m='Dit dagsmål er nået.';s=t.c===carb?'Mål nået':'Over mål';cl='warn'}
+  else if(t.c>=carb*0.8){m='Du nærmer dig '+fmt(carb)+' g.';s='Nær mål';cl='warn'}
+  $('carbmsg').textContent=m;$('status').textContent=s;$('status').className=cl;const l=$('daylist');l.innerHTML='';const rows=[...S.foods.map((x,i)=>({kind:'foods',i,title:x.name,meta:`${x.meal} · ${x.display} · ${fmt(x.k)} kcal · K ${fmt(x.c)} g`})),...S.training.map((x,i)=>({kind:'training',i,title:'🏋️ '+x.type,meta:`${fmt(x.min)} min · ${fmt(x.kcal)} aktive kcal`}))].filter(x=>S[x.kind][x.i].day===today());if(!rows.length){l.innerHTML='<span class="sub">Intet registreret.</span>';return}rows.forEach(x=>{const d=document.createElement('div');d.className='item';const a=document.createElement('div');a.innerHTML='<b></b><small></small>';a.querySelector('b').textContent=x.title;a.querySelector('small').textContent=x.meta;const b=document.createElement('button');b.className='delete';b.textContent='×';b.addEventListener('click',()=>{
   if(x.kind==='training'){removeTraining(S.training[x.i]);return}
   if(x.kind==='foods'&&!confirm('Er du sikker på, at du vil slette denne madregistrering?\n'+x.title+' · '+x.meta))return;
   S[x.kind].splice(x.i,1);save();render()});if(x.kind==='foods')addEditButton(a,S.foods[x.i]);else a.append(action('Ret træning',()=>editTraining(S.training[x.i])));b.setAttribute('aria-label','Slet '+x.title);d.append(a,b);l.append(d)})}
@@ -563,7 +633,7 @@ function renderWeights(){weightTrend();const l=$('weightlist');l.innerHTML='';if
     renderWeights();
   });
   d.append(b);
-  l.append(d)})}function render(){renderDay();renderQuick();renderWeights()}setupDiary();unitUI();render();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js?v=361',{updateViaCache:'none'});
+  l.append(d)})}function render(){renderDay();renderQuick();renderWeights()}setupDiary();unitUI();render();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js?v=362',{updateViaCache:'none'});
 
 
 let searchTimer=null,currentResults=[],searchSeq=0;

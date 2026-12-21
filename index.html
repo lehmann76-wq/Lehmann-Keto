@@ -53,8 +53,24 @@ input[type=date]{min-width:0;max-width:100%;appearance:none}
 #undated[hidden]{display:none}
 #mealItems .editAmount{margin-bottom:5px}
 #overview .summaryGrid .card{margin:0}
+#goalsDialog{border:none;border-radius:18px;padding:0;width:min(92vw,440px);color:inherit}
+#goalsDialog::backdrop{background:#10251866}
+#goalForm{margin:0;border:0;padding:18px}
+#goalForm h2,.goalHead h3,#foodWeek p{margin:0}
+#goalInputs label,.goalHead,.goalNumbers{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#goalInputs input{width:44%;min-width:100px}
+#goalInputs label{font-size:15px}
+.goalHead button{margin:0}
+#foodWeek .figure{padding:12px 0;border-top:1px solid #e6ede7;font-variant-numeric:tabular-nums}
+#weekCoverage{margin:8px 0 14px}
+.goalNumbers{font-size:15px}
+.figure .progress{height:7px;margin:8px 0 6px}
+.figure .bar{background:#288355;height:100%}
+.figure .above{background:#ac671b}
+.figure small{font-size:13px;color:#526357}
+#foodWeek p{line-height:1.45}
 </style></head><body><main><div class="top"><div><div class="brand">Lehmanns Keto</div><div class="sub" id="date"></div></div><b id="status" class="good">Keto ✓</b></div><nav class="tabs"><button data-tab="today" class="on">I dag</button><button data-tab="food">Mad</button><button data-tab="training">Træning</button><button data-tab="weight">Vægt</button><button data-tab="overview">Overblik</button></nav><div id="undated" hidden class="card"></div>
-<section id="today" class="panel on"><div class="grid"><div class="card metric"><small>Kcal</small><b id="kcal">0</b></div><div class="card metric"><small>Protein</small><b id="protein">0</b> g</div><div class="card metric"><small>Fedt</small><b id="fat">0</b> g</div><div class="card metric"><small>Kulhydrat</small><b id="carb">0</b> g<small>mål 25 · max 30</small></div><div class="card metric wide"><small>Fibre</small><b id="fiber">0</b> g</div></div><div class="card" style="margin-top:10px"><div style="display:flex;justify-content:space-between"><span>Kulhydrat</span><b id="carbtext">0 / 25 g</b></div><div class="progress" style="margin-top:8px"><div class="bar" id="bar"></div></div><strong id="remaining"></strong><small id="carbmsg" class="sub">God plads.</small></div><div class="actions"><button class="btn primary" data-go="food">+ Registrer mad</button><button class="btn" data-go="training">🏋️ Træning</button></div><button class="btn full" data-go="meals">Kopiér måltid · Favoritter</button><h3>Dagens registreringer</h3><div id="daylist" class="list"></div></section>
+<section id="today" class="panel on"><div class="grid"><div class="card metric"><small>Kcal</small><b id="kcal">0</b></div><div class="card metric"><small>Protein</small><b id="protein">0</b> g</div><div class="card metric"><small>Fedt</small><b id="fat">0</b> g</div><div class="card metric"><small>Kulhydrat</small><b id="carb">0</b> g<small id="carbGoal">mål 25 · max 30</small></div><div class="card metric wide"><small>Fibre</small><b id="fiber">0</b> g</div></div><div class="card" style="margin-top:10px"><div style="display:flex;justify-content:space-between"><span>Kulhydrat</span><b id="carbtext">0 / 25 g</b></div><div class="progress" style="margin-top:8px"><div class="bar" id="bar"></div></div><strong id="remaining"></strong><small id="carbmsg" class="sub">God plads.</small></div><div class="actions"><button class="btn primary" data-go="food">+ Registrer mad</button><button class="btn" data-go="training">🏋️ Træning</button></div><button class="btn full" data-go="meals">Kopiér måltid · Favoritter</button><h3>Dagens registreringer</h3><div id="daylist" class="list"></div></section>
 <section id="food" class="panel"><h2>Hvad har du spist?</h2>
 <div class="row"><button class="btn" data-go="meals">Mine måltider</button><button class="btn" id="scan">Scan stregkode</button></div>
 <input type="file" id="codePhoto" accept="image/*" capture="environment" hidden>
@@ -97,7 +113,18 @@ input[type=date]{min-width:0;max-width:100%;appearance:none}
 <section id="overview" class="panel">
 <h2>Ugeoversigt</h2>
 <div class="pager"><button class="btn" aria-label="Forrige uge" id="prevWeek">‹</button><strong id="weekLabel"></strong><button class="btn" aria-label="Næste uge" id="nextWeek">›</button></div>
-<details class="box"><summary>Gå til en anden uge</summary><label>Vælg dato<input type="date" id="weekDate"></label></details><div id="weekStats"></div><h3>Dagbog</h3><div id="days"></div>
+<details class="box"><summary>Gå til en anden uge</summary><label>Vælg dato<input type="date" id="weekDate"></label></details><section class="card" id="foodWeek">
+<div class="goalHead"><h3>Ugens mad</h3><button class="editAmount" id="editGoals">Ret dagsmål</button></div>
+<small class="block" id="weekCoverage"></small>
+<div id="foodFigures"></div>
+<p class="sub">Ugemål = dagsmål × 7. Træning trækkes ikke fra.</p>
+</section>
+<details class="box" id="weekDetails"><summary>Daglige gennemsnit og træning</summary><div id="weekStats"></div></details>
+<dialog id="goalsDialog" aria-labelledby="goalsTitle"><form id="goalForm">
+<h2 id="goalsTitle">Mine dagsmål</h2><p id="effective"></p>
+<div id="goalInputs"></div><small class="block">Lad et felt stå tomt, hvis du kun vil se indtaget. Uden et kulhydratmål bruger appen 25 g.</small>
+<div class="actions"><button type="button" class="btn" id="cancelGoals">Annuller</button><button class="btn primary">Gem mål</button></div>
+</form></dialog><h3>Dagbog</h3><div id="days"></div>
 <h3>Sikkerhedskopi</h3><div class="card">
 <p>Gem mad, træning, vægt og favoritter i en fil. Adgangskoden følger ikke med. Opbevar filen privat.</p>
 <button id="backup" class="btn primary full">Hent sikkerhedskopi</button>
@@ -123,4 +150,4 @@ input[type=date]{min-width:0;max-width:100%;appearance:none}
 <div class="actions"><button type="button" class="btn" id="editCancel">Annuller</button><button type="submit" class="btn primary" id="editSave">Gem ændring</button></div>
 </form>
 </dialog>
-<footer style="text-align:center;color:#8a938c;font-size:12px;padding:24px 0 8px">Lehmanns Keto · v3.6.1</footer><script src="app.js?v=361"></script><script>if("serviceWorker" in navigator){navigator.serviceWorker.register("./sw.js?v=361",{updateViaCache:"none"}).then(r=>r.update()).catch(()=>{})}</script></body></html>
+<footer style="text-align:center;color:#8a938c;font-size:12px;padding:24px 0 8px">Lehmanns Keto · v3.6.2</footer><script src="app.js?v=362"></script><script>if("serviceWorker" in navigator){navigator.serviceWorker.register("./sw.js?v=362",{updateViaCache:"none"}).then(r=>r.update()).catch(()=>{})}</script></body></html>
