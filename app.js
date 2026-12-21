@@ -1,4 +1,4 @@
-const APP_VERSION='3.5';
+const APP_VERSION='3.5.2';
 const KEY='lehmanns-keto-v1';
 const defaults={foods:[],training:[],weights:[],saved:[{name:'Æg',unit:'stk',uw:60,k:143,p:12.6,f:9.5,c:.7,fi:0,source:'standard'},{name:'Hytteost 4,5 %',unit:'g',uw:1,k:98,p:11.5,f:4.5,c:2.8,fi:0,source:'label'},{name:'Kramer’s chokolade',unit:'portion',uw:30,k:394,p:72,f:7.6,c:6.7,fi:3.7,source:'label'},{name:'Arla mozzarella',unit:'g',uw:1,k:260,p:27,f:15,c:3.2,fi:0,source:'standard'},{name:'Flæskesvær',unit:'pose',uw:50,k:643,p:46,f:51,c:0,fi:0,source:'label'}],recent:[],preferred:{}};
 let S;try{S=JSON.parse(localStorage.getItem(KEY))||structuredClone(defaults)}catch{S=structuredClone(defaults)};S.saved??=structuredClone(defaults.saved);S.foods??=[];S.training??=[];S.weights??=[];S.recent??=[];S.preferred??={};
@@ -23,7 +23,7 @@ function unitUI(){$('uwrap').classList.toggle('hidden',['g','ml'].includes($('un
 function showUndo(){/* fjernet i v3.4 */}
 function addRecent(x){S.recent=S.recent.filter(y=>y.name!==x.name);S.recent.unshift({...x});S.recent=S.recent.slice(0,20)}
 $('foodform').addEventListener('submit',e=>{e.preventDefault();const name=$('fname').value.trim(),a=num('amount'),u=$('unit').value;if(!name||!a)return;const grams=['g','ml'].includes(u)?a:a*num('uweight'),sc=grams/100;const obj={name,meal:$('meal').value,display:`${fmt(a)} ${u}`,k:num('nk')*sc,p:num('np')*sc,f:num('nf')*sc,c:num('nc')*sc,fi:num('nfi')*sc};S.foods.push(obj);if($('favorite').checked&&!S.saved.some(x=>x.name.toLowerCase()===name.toLowerCase()))S.saved.push({name,unit:u,uw:['g','ml'].includes(u)?1:num('uweight'),k:num('nk'),p:num('np'),f:num('nf'),c:num('nc'),fi:num('nfi')});addRecent({name,unit:u,uw:['g','ml'].includes(u)?1:num('uweight'),k:num('nk'),p:num('np'),f:num('nf'),c:num('nc'),fi:num('nfi')});save();render();go('today')});
-$('trainform').addEventListener('submit',e=>{e.preventDefault();S.training.push({type:$('ttype').value,min:num('tmin'),kcal:num('tkcal'),sets:num('tsets'),vol:num('tvol')});save();render();go('today')});const dlabel=()=>new Intl.DateTimeFormat('da-DK',{day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date());$('weightform').addEventListener('submit',e=>{e.preventDefault();const v=Number($('wval').value);if(!Number.isFinite(v)||v<40||v>200){$('wmsg').textContent='Indtast en gyldig vægt.';return}S.weights.unshift({date:dlabel(),v});$('wval').value='';save();renderWeights()});$('noweight').addEventListener('click',()=>{S.weights.unshift({date:dlabel(),none:true});$('wmsg').textContent='Ingen vægt registreret.';save();renderWeights()});function renderWeights(){const l=$('weightlist');l.innerHTML='';if(!S.weights.length){l.innerHTML='<span class="sub">Ingen kontrolvejninger endnu.</span>';return}S.weights.forEach(x=>{const d=document.createElement('div');d.className='item';d.textContent=x.none?`${x.date} · Ingen vægt`:`${x.date} · ${fmt(x.v)} kg · ${x.v>=69&&x.v<=71?'🟢 I målzonen':x.v>71?'🟡 Over målzonen':'🟡 Under målzonen'}`;l.append(d)})}function render(){renderDay();renderQuick();renderWeights()}unitUI();render();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js?v=35',{updateViaCache:'none'});
+$('trainform').addEventListener('submit',e=>{e.preventDefault();S.training.push({type:$('ttype').value,min:num('tmin'),kcal:num('tkcal'),sets:num('tsets'),vol:num('tvol')});save();render();go('today')});const dlabel=()=>new Intl.DateTimeFormat('da-DK',{day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date());$('weightform').addEventListener('submit',e=>{e.preventDefault();const v=Number($('wval').value);if(!Number.isFinite(v)||v<40||v>200){$('wmsg').textContent='Indtast en gyldig vægt.';return}S.weights.unshift({date:dlabel(),v});$('wval').value='';save();renderWeights()});$('noweight').addEventListener('click',()=>{S.weights.unshift({date:dlabel(),none:true});$('wmsg').textContent='Ingen vægt registreret.';save();renderWeights()});function renderWeights(){const l=$('weightlist');l.innerHTML='';if(!S.weights.length){l.innerHTML='<span class="sub">Ingen kontrolvejninger endnu.</span>';return}S.weights.forEach(x=>{const d=document.createElement('div');d.className='item';d.textContent=x.none?`${x.date} · Ingen vægt`:`${x.date} · ${fmt(x.v)} kg · ${x.v>=69&&x.v<=71?'🟢 I målzonen':x.v>71?'🟡 Over målzonen':'🟡 Under målzonen'}`;l.append(d)})}function render(){renderDay();renderQuick();renderWeights()}unitUI();render();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js?v=352',{updateViaCache:'none'});
 
 
 let searchTimer=null,currentResults=[],searchSeq=0;
@@ -64,6 +64,23 @@ if(new Date().getDay()===2 && !S.weights.some(w=>w.date===dlabel())){$('wmsg').t
 (() => {
   const dialog = $('scan'), review = $('review'), status = $('scanStatus');
   const fields = {k:'Energi (kcal)',p:'Protein (g)',f:'Fedt (g)',c:'Kulhydrat (g)',fi:'Fibre (g)'};
+  function updatePortion() {
+    const unit = $('runit').value;
+    $('amountLabel').textContent = 'Mængde (' + unit + ')';
+    const amount = $('ramount').valueAsNumber;
+    const valid = $('ramount').validity.valid;
+    const totals = ['k','c'].flatMap(key => {
+      const field = $('r'+key);
+      if (!field.validity.valid) return [];
+      const value = (amount * field.valueAsNumber / 100).toLocaleString('da-DK',{maximumFractionDigits:3});
+      return [value + (key==='k'?' kcal':' g kulhydrat')];
+    });
+    $('portionInfo').textContent = valid && totals.length
+      ? 'Din portion på ' + fmt(amount) + ' ' + unit + ' giver ' + totals.join(' og ') + '.'
+      : 'Angiv det, du har spist eller drukket. Tallene nedenfor er pr. 100 ' + unit + '.';
+  }
+  review.addEventListener('input',updatePortion);
+  $('runit').addEventListener('change',updatePortion);
   let url, active;
   for (const [key,label] of Object.entries(fields)) {
     const row = document.createElement('label');
@@ -139,6 +156,8 @@ if(new Date().getDay()===2 && !S.weights.some(w=>w.date===dlabel())){$('wmsg').t
       $('runit').value = data.unit;
       for (const key of Object.keys(fields))
         $('r'+key).value = Number.isFinite(data[key]) ? data[key] : '';
+      $('ramount').value = '';
+      updatePortion();
       review.hidden = false;
       status.textContent = 'Kontrollér forslagene før godkendelse.';
       status.scrollIntoView({block:'start'});
@@ -155,13 +174,13 @@ if(new Date().getDay()===2 && !S.weights.some(w=>w.date===dlabel())){$('wmsg').t
     $('foodform').reset();
     $('fname').value = $('rname').value.trim();
     $('unit').value = $('runit').value;
-    $('amount').value = '';
+    $('amount').value = $('ramount').value;
     for (const key of Object.keys(fields)) $('n'+key).value = $('r'+key).value;
     $('foodtitle').textContent = 'Godkendt fra foto';
     $('nutrition').classList.add('show');
-    $('foodmsg').textContent = 'Angiv mængde og vælg Tilføj.';
+    $('foodmsg').textContent = 'Kontrollér mængden og vælg Tilføj.';
     unitUI();
     dialog.close();
-    $('amount').focus();
+    $('foodform').scrollIntoView({block:'start'});
   };
 })();
