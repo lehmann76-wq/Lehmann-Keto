@@ -1,4 +1,4 @@
-const APP_VERSION='3.6.2';
+const APP_VERSION='3.6.3';
 const KEY='lehmanns-keto-v1';
 const defaults={foods:[],training:[],weights:[],saved:[{name:'Æg',unit:'stk',uw:60,k:143,p:12.6,f:9.5,c:.7,fi:0,source:'standard'},{name:'Hytteost 4,5 %',unit:'g',uw:1,k:98,p:11.5,f:4.5,c:2.8,fi:0,source:'label'},{name:'Kramer’s chokolade',unit:'portion',uw:30,k:394,p:72,f:7.6,c:6.7,fi:3.7,source:'label'},{name:'Arla mozzarella',unit:'g',uw:1,k:260,p:27,f:15,c:3.2,fi:0,source:'standard'},{name:'Flæskesvær',unit:'pose',uw:50,k:643,p:46,f:51,c:0,fi:0,source:'label'}],recent:[],preferred:{}};
 let S;try{S=JSON.parse(localStorage.getItem(KEY))||structuredClone(defaults)}catch{S=structuredClone(defaults)};S.saved??=structuredClone(defaults.saved);S.foods??=[];S.training??=[];S.weights??=[];S.recent??=[];S.preferred??={};
@@ -672,7 +672,7 @@ if(new Date().getDay()===2 && !S.weights.some(w=>weightDay(w)===today())){$('wms
 
 // Photo readings stay separate from the diary until the normal form is submitted.
 (() => {
-  const dialog = $('scan'), review = $('review'), status = $('scanStatus');
+  const dialog = $('nutritionScanDialog'), review = $('review'), status = $('scanStatus');
   const fields = {k:'Energi (kcal)',p:'Protein (g)',f:'Fedt (g)',c:'Kulhydrat (g)',fi:'Fibre (g)'};
   function updatePortion() {
     const unit = $('runit').value;
@@ -775,14 +775,29 @@ if(new Date().getDay()===2 && !S.weights.some(w=>weightDay(w)===today())){$('wms
     review.hidden = true;
     status.textContent = '';
   };
-  $('cameraFile').onchange = e => {
-    const file = e.target.files[0];
+  function receivePhoto(e) {
+    const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    url = URL.createObjectURL(file);
-    $('photo').src = url;
-    dialog.showModal();
-  };
+    const message = $('cameraStatus');
+    message.textContent = 'Foto modtaget. Åbner aflæsning…';
+    try {
+      if (url) URL.revokeObjectURL(url);
+      url = URL.createObjectURL(file);
+      $('photo').src = url;
+      if (!dialog.open) dialog.showModal();
+      status.textContent = 'Foto modtaget. Tryk Aflæs foto.';
+      message.textContent = '';
+    } catch (error) {
+      message.textContent = 'Kunne ikke åbne fotoet. Prøv at vælge et eksisterende foto.';
+    }
+  }
+  $('cameraFile').addEventListener('change', receivePhoto);
+  $('galleryFile').addEventListener('change', receivePhoto);
+  $('chooseGallery').onclick = () => $('galleryFile').click();
+  $('photo').addEventListener('error', () => {
+    if (dialog.open) status.textContent = 'Fotoet kunne ikke vises. Prøv et andet billede.';
+  });
   async function jpeg() {
     const img = $('photo');
     await img.decode();
