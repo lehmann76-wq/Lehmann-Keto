@@ -105,6 +105,12 @@ input[type=date]{min-width:0;max-width:100%;appearance:none}
 #overview #weekCoverage{margin:7px 0 10px}
 #overview #days .log:first-child{margin-top:0}
 #overview #backupPanel p{margin:0 0 8px;line-height:1.45}
+#ketoSyncEntry[hidden],#ketoSyncSaved[hidden]{display:none!important}
+#ketoSync .remember-code{display:flex;align-items:center;gap:10px;min-height:44px;margin:0 0 4px;line-height:1.35}
+#ketoSync .remember-code input{width:20px;min-height:20px;flex-shrink:0;accent-color:#1d6b3a}
+#ketoSyncSaved{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 0 5px}
+#ketoSyncSaved .code-saved-label{font-size:13px;font-weight:650;color:#185d34}
+#ketoSyncSaved .forget-code{border:0;background:transparent;color:#425a49;font-size:13px;text-decoration:underline;min-height:44px;padding:4px 2px}
 </style></head><body><main><div class="top"><div><div class="brand">Lehmanns Keto</div><div class="sub" id="date"></div></div><b id="status" class="good">Keto ✓</b></div><nav class="tabs"><button data-tab="today" class="on">I dag</button><button data-tab="food">Mad</button><button data-tab="training">Træning</button><button data-tab="weight">Vægt</button><button data-tab="overview">Overblik</button></nav><div id="undated" hidden class="card"></div>
 <section id="today" class="panel on"><div class="grid"><div class="card metric"><small>Kcal</small><b id="kcal">0</b></div><div class="card metric"><small>Protein</small><b id="protein">0</b> g</div><div class="card metric"><small>Fedt</small><b id="fat">0</b> g</div><div class="card metric"><small>Kulhydrat</small><b id="carb">0</b> g<small id="carbGoal">mål 25 · max 30</small></div><div class="card metric wide"><small>Fibre</small><b id="fiber">0</b> g</div></div><div class="card" style="margin-top:10px"><div style="display:flex;justify-content:space-between"><span>Kulhydrat</span><b id="carbtext">0 / 25 g</b></div><div class="progress" style="margin-top:8px"><div class="bar" id="bar"></div></div><strong id="remaining"></strong><small id="carbmsg" class="sub">God plads.</small></div><div class="actions"><button class="btn primary" data-go="food">+ Registrer mad</button><button class="btn" data-go="training">🏋️ Træning</button></div><button class="btn full" data-go="meals">Kopiér måltid · Favoritter</button><h3>Dagens registreringer</h3><div id="daylist" class="list"></div></section>
 <section id="food" class="panel"><h2>Hvad har du spist?</h2>
@@ -149,9 +155,11 @@ input[type=date]{min-width:0;max-width:100%;appearance:none}
 <section id="overview" class="panel">
 <details class="box overview-fold import-feature" id="ketoSync" open><summary>Importér fra ChatGPT</summary><div class="overview-foldbody">
 
-<label>Synkroniseringskode<input id="ketoSyncToken" type="password" autocomplete="off" spellcheck="false" autocapitalize="none"></label>
+<div id="ketoSyncEntry"><label>Synkroniseringskode<input id="ketoSyncToken" type="password" autocomplete="off" spellcheck="false" autocapitalize="none"></label>
+<label class="remember-code"><input id="ketoSyncRemember" type="checkbox"> Husk koden på denne enhed</label></div>
+<div id="ketoSyncSaved" hidden><span class="code-saved-label">✓ Adgangskode gemt på enheden</span><button type="button" class="forget-code" id="ketoSyncForget">Glem kode</button></div>
 <button type="button" class="btn primary full" id="ketoSyncRead">Hent registreringer</button>
-<p class="sub import-note">Koden gemmes ikke. Vælg poster, før du importerer.</p><p id="ketoSyncStatus" role="status"></p><div id="ketoSyncPreview"></div>
+<p class="sub import-note">Vælg poster, før du importerer.</p><p id="ketoSyncStatus" role="status"></p><div id="ketoSyncPreview"></div>
 <button type="button" class="btn primary full" id="ketoSyncCommit" disabled>Importér valgte</button>
 </div></details>
 <div class="overview-week" aria-label="Vælg uge">
@@ -197,4 +205,4 @@ input[type=date]{min-width:0;max-width:100%;appearance:none}
 <div class="actions"><button type="button" class="btn" id="editCancel">Annuller</button><button type="submit" class="btn primary" id="editSave">Gem ændring</button></div>
 </form>
 </dialog>
-<footer style="text-align:center;color:#8a938c;font-size:12px;padding:24px 0 8px">Lehmanns Keto · v3.6.5</footer><script src="app.js?v=365"></script><script src="sync/inbox.js?v=2"></script><script>if("serviceWorker" in navigator){navigator.serviceWorker.register("./sw.js?v=365",{updateViaCache:"none"}).then(r=>r.update()).catch(()=>{})}</script></body></html>
+<footer style="text-align:center;color:#8a938c;font-size:12px;padding:24px 0 8px">Lehmanns Keto · v3.6.5</footer><script src="app.js?v=365"></script><script src="sync/inbox.js?v=3"></script><script>if("serviceWorker" in navigator){navigator.serviceWorker.register("./sw.js?v=365",{updateViaCache:"none"}).then(r=>r.update()).catch(()=>{})}</script></body></html>
