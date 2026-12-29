@@ -72,6 +72,10 @@ function afterEntry(id,day){
   item.open=true;
   item.scrollIntoView({block:'center'});
 }
+function setFoodFormOpen(open){
+  $('foodform').hidden=!open;
+  $('newfood').setAttribute('aria-expanded',String(open));
+}
 function resetFood(){
   const date=$('foodDate').value;
   $('foodform').reset();
@@ -518,7 +522,7 @@ function renderDay(){refresh();const t=totals(),carb=goalsFor(today()).c||25;
   if(x.kind==='foods'&&!confirm('Er du sikker på, at du vil slette denne madregistrering?\n'+x.title+' · '+x.meta))return;
   S[x.kind].splice(x.i,1);save();render()});if(x.kind==='foods')addEditButton(a,S.foods[x.i]);else a.append(action('Ret træning',()=>editTraining(S.training[x.i])));b.setAttribute('aria-label','Slet '+x.title);d.append(a,b);l.append(d)})}
 function renderQuick(){const q=$('quickfoods');q.innerHTML='';S.saved.slice(0,6).forEach(x=>{const b=document.createElement('button');b.className='quick';b.innerHTML='<b></b><small></small>';b.querySelector('b').textContent=x.name;b.querySelector('small').textContent=x.unit==='g'?'angiv gram':'pr. '+x.unit;b.addEventListener('click',()=>load(x));q.append(b)});const c=$('recentchips');c.innerHTML='';const names=[...new Set(S.recent.map(x=>x.name))].slice(0,6);if(!names.length)names.push('Æg','Piskefløde 38 %','Hytteost 4,5 %');names.forEach(n=>{const x=S.recent.find(y=>y.name===n)||S.saved.find(y=>y.name===n)||COMMON_FOODS.find(y=>y.name===n);if(!x)return;const b=document.createElement('button');b.className='chip';b.textContent=n;b.addEventListener('click',()=>{selectProduct(x);$('smartinput').value=n});c.append(b)})}
-function load(x){reviewedFood=null;$('fname').value=x.name;$('unit').value=x.unit||'g';$('uweight').value=x.uw||1;$('nk').value=x.k;$('np').value=x.p;$('nf').value=x.f;$('nc').value=x.c;$('nfi').value=x.fi||0;$('amount').value=1;$('foodtitle').textContent=x.name;unitUI();$('foodmsg').textContent='Klar — vælg mængde og tryk Tilføj.';$('foodform').scrollIntoView({behavior:'smooth'})}
+function load(x){setFoodFormOpen(true);reviewedFood=null;$('fname').value=x.name;$('unit').value=x.unit||'g';$('uweight').value=x.uw||1;$('nk').value=x.k;$('np').value=x.p;$('nf').value=x.f;$('nc').value=x.c;$('nfi').value=x.fi||0;$('amount').value=1;$('foodtitle').textContent=x.name;unitUI();$('foodmsg').textContent='Klar — vælg mængde og tryk Tilføj.';$('foodform').scrollIntoView({behavior:'smooth'})}
 function foodPortion(){
   const amount=num('amount'), unit=$('unit').value;
   const scale=amount*(['g','ml'].includes(unit)?1:num('uweight'))/100;
@@ -539,7 +543,7 @@ function showFoodPortion(){
 }
 $('foodform').addEventListener('input',showFoodPortion);
 $('foodform').addEventListener('change',showFoodPortion);
-function unitUI(){showFoodPortion();$('uwrap').classList.toggle('hidden',['g','ml'].includes($('unit').value))}$('unit').addEventListener('change',unitUI);$('details').addEventListener('click',()=>$('nutrition').classList.toggle('show'));$('newfood').addEventListener('click',()=>{reviewedFood=null;resetFood();$('amount').value=1;$('foodtitle').textContent='Ny fødevare';$('nutrition').classList.add('show');unitUI();$('fname').focus()});$('camera').addEventListener('click',()=>$('cameraFile').click());
+function unitUI(){showFoodPortion();$('uwrap').classList.toggle('hidden',['g','ml'].includes($('unit').value))}$('unit').addEventListener('change',unitUI);$('details').addEventListener('click',()=>$('nutrition').classList.toggle('show'));$('closeFoodForm')?.addEventListener('click',()=>{setFoodFormOpen(false);$('newfood').focus()});$('newfood').addEventListener('click',()=>{setFoodFormOpen(true);reviewedFood=null;resetFood();$('amount').value=1;$('foodtitle').textContent='Ny fødevare';$('nutrition').classList.add('show');unitUI();$('fname').focus()});$('camera').addEventListener('click',()=>$('cameraFile').click());
 function showUndo(){/* fjernet i v3.4 */}
 let reviewedFood=null;
 function rememberPhoto(){
@@ -572,7 +576,7 @@ function renderPhotos(){
 }
 renderPhotos();
 function addRecent(x){S.recent=S.recent.filter(y=>y.name!==x.name);S.recent.unshift({...x});S.recent=S.recent.slice(0,20)}
-$('foodform').addEventListener('submit',e=>{e.preventDefault();const name=$('fname').value.trim(),a=num('amount'),u=$('unit').value;if(!name||!a)return;const day=entryDay('foodDate');if(!day)return;const obj={day,name,meal:$('meal').value,...foodPortion()};S.foods.push(obj);rememberPhoto();if($('favorite').checked&&!S.saved.some(x=>x.name.toLowerCase()===name.toLowerCase()))S.saved.push({name,unit:u,uw:['g','ml'].includes(u)?1:num('uweight'),k:num('nk'),p:num('np'),f:num('nf'),c:num('nc'),fi:num('nfi')});addRecent({name,unit:u,uw:['g','ml'].includes(u)?1:num('uweight'),k:num('nk'),p:num('np'),f:num('nf'),c:num('nc'),fi:num('nfi')});save();render();afterEntry('foodDate',day)});
+$('foodform').addEventListener('submit',e=>{e.preventDefault();const name=$('fname').value.trim(),a=num('amount'),u=$('unit').value;if(!name||!a)return;const day=entryDay('foodDate');if(!day)return;const obj={day,name,meal:$('meal').value,...foodPortion()};S.foods.push(obj);rememberPhoto();if($('favorite').checked&&!S.saved.some(x=>x.name.toLowerCase()===name.toLowerCase()))S.saved.push({name,unit:u,uw:['g','ml'].includes(u)?1:num('uweight'),k:num('nk'),p:num('np'),f:num('nf'),c:num('nc'),fi:num('nfi')});addRecent({name,unit:u,uw:['g','ml'].includes(u)?1:num('uweight'),k:num('nk'),p:num('np'),f:num('nf'),c:num('nc'),fi:num('nfi')});save();render();setFoodFormOpen(false);afterEntry('foodDate',day)});
 $('trainform').addEventListener('submit',e=>{e.preventDefault();const day=entryDay('trainingDate');if(!day)return;S.training.push({day,type:$('ttype').value,min:num('tmin'),kcal:num('tkcal'),sets:num('tsets'),vol:num('tvol')});
   save();
   if($('ttype').value==='LOOP'){
@@ -633,7 +637,7 @@ function renderWeights(){weightTrend();const l=$('weightlist');l.innerHTML='';if
     renderWeights();
   });
   d.append(b);
-  l.append(d)})}function render(){renderDay();renderQuick();renderWeights()}setupDiary();unitUI();render();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js?v=365',{updateViaCache:'none'});
+  l.append(d)})}function render(){renderDay();renderQuick();renderWeights()}setupDiary();setFoodFormOpen(false);unitUI();render();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js?v=366',{updateViaCache:'none'});
 
 
 let searchTimer=null,currentResults=[],searchSeq=0;
@@ -643,7 +647,7 @@ function parseSmartFood(raw){let s=raw.trim().replace(',','.');let m=s.match(/^(
 function productObj(p){const n=p.nutriments||{};return{name:[p.product_name,p.brands].filter(Boolean).join(' · ')||'Ukendt vare',k:Number(n['energy-kcal_100g'])||0,p:Number(n.proteins_100g)||0,f:Number(n.fat_100g)||0,c:Number(n.carbohydrates_100g)||0,fi:Number(n.fiber_100g)||0,source:'off'}}
 function localMatches(q){const z=normalize(q);const all=[...(S.photoFoods||[]),...S.saved,...S.recent,...COMMON_FOODS];const seen=new Set();return all.filter(x=>{const hit=normalize(x.name).includes(z)||(x.keys||[]).some(k=>normalize(k).includes(z)||z.includes(normalize(k)));if(!hit||seen.has(x.name))return false;seen.add(x.name);return true}).slice(0,6)}
 function showSuggestions(items){const box=$('suggestions');box.innerHTML='';currentResults=items;if(!items.length){box.classList.add('hidden');return}items.forEach(x=>{const b=document.createElement('button');b.type='button';b.className='suggestion';b.innerHTML='<b></b><small></small>';b.querySelector('b').textContent=x.name;b.querySelector('small').textContent=(x.source==='off'?'🔵 Database':x.source==='label'?'🟢 Deklaration':'⭐ Kendt vare')+` · ${fmt(x.k)} kcal/100 g`;b.addEventListener('click',()=>{selectProduct(x);box.classList.add('hidden')});box.append(b)});box.classList.remove('hidden')}
-function selectProduct(x){reviewedFood=null;const parsed=parseSmartFood($('smartinput').value)||{amount:num('smartamount'),unit:$('smartunit').value,query:x.name};if((S.photoFoods||[]).includes(x)&&!parsed.explicitUnit)parsed.unit=x.unit;$('smartinput').value=x.name;$('smartamount').value=parsed.amount||20;$('smartunit').value=parsed.unit||'g';$('fname').value=x.name;$('amount').value=parsed.amount||20;$('unit').value=parsed.unit||'g';$('uweight').value=x.uw||1;$('nk').value=x.k;$('np').value=x.p;$('nf').value=x.f;$('nc').value=x.c;$('nfi').value=x.fi||0;$('foodtitle').textContent=x.name;$('nutrition').classList.remove('show');unitUI();$('smartmsg').textContent=(x.source==='off'?'🔵 Database':'⭐ Kendt vare')+' · valgt. Tryk Tilføj nedenfor.';S.preferred[normalize(parsed.query)]=x.name;save();$('foodform').scrollIntoView({behavior:'smooth',block:'center'})}
+function selectProduct(x){setFoodFormOpen(true);reviewedFood=null;const parsed=parseSmartFood($('smartinput').value)||{amount:num('smartamount'),unit:$('smartunit').value,query:x.name};if((S.photoFoods||[]).includes(x)&&!parsed.explicitUnit)parsed.unit=x.unit;$('smartinput').value=x.name;$('smartamount').value=parsed.amount||20;$('smartunit').value=parsed.unit||'g';$('fname').value=x.name;$('amount').value=parsed.amount||20;$('unit').value=parsed.unit||'g';$('uweight').value=x.uw||1;$('nk').value=x.k;$('np').value=x.p;$('nf').value=x.f;$('nc').value=x.c;$('nfi').value=x.fi||0;$('foodtitle').textContent=x.name;$('nutrition').classList.remove('show');unitUI();$('smartmsg').textContent=(x.source==='off'?'🔵 Database':'⭐ Kendt vare')+' · valgt. Tryk Tilføj nedenfor.';S.preferred[normalize(parsed.query)]=x.name;save();$('foodform').scrollIntoView({behavior:'smooth',block:'center'})}
 const SEARCH_CACHE_KEY='lehmanns-keto-search-cache-v1';
 let searchCache={};try{searchCache=JSON.parse(localStorage.getItem(SEARCH_CACHE_KEY))||{}}catch{searchCache={}}
 function cacheGet(q){const x=searchCache[normalize(q)];return x&&Date.now()-x.t<1000*60*60*24*14?x.items:null}
@@ -887,6 +891,7 @@ if(new Date().getDay()===2 && !S.weights.some(w=>weightDay(w)===today())){$('wms
     $('foodmsg').textContent = 'Kontrollér mængden og vælg Tilføj.';
     unitUI();
     dialog.close();
+    setFoodFormOpen(true);
     $('foodform').scrollIntoView({block:'start'});
   };
 })();
