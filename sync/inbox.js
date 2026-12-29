@@ -94,38 +94,67 @@
     entry.hidden=exists;saved.hidden=!exists;
     if(exists){token.value="";remember.checked=false;}
   }
-  let prepared=[], generation=0, controller;
-  function clear(){
-    ++generation;controller?.abort();controller=null;
-    token.value="";token.disabled=false;remember.disabled=false;prepared=[];preview.replaceChildren();commit.disabled=true;read.disabled=false;status.textContent="";refreshCode();
+  const count=get("ketoSyncCount");
+  const POLL_MS=30000;
+  let prepared=[], generation=0, controller=null, timer=null, lastAutoStart=-Infinity, rejectedCode="", fresh=false;
+
+  function setCount(n){
+    if(!count)return;
+    const label=n===1?"1 ny":n+" nye";
+    if(n>0){if(count.textContent!==label)count.textContent=label;count.hidden=false;}
+    else{count.hidden=true;count.textContent="";}
   }
-  refreshCode();
-  forget.addEventListener("click",()=>{
-    clear();
-    try{localStorage.removeItem(CODE_KEY);refreshCode();status.textContent="Adgangskoden er fjernet fra denne enhed.";}
-    catch{status.textContent="Koden kunne ikke fjernes. Prøv igen, eller skift importkoden på serveren.";}
-    if(!entry.hidden)token.focus();
-  });
-  window.addEventListener("storage",e=>{if(e.key===CODE_KEY||e.key===null)clear();});
-  panel.addEventListener("toggle",()=>{if(!panel.open)clear();else refreshCode();});
-  function updateButton(){commit.disabled=!preview.querySelector("input:checked");}
-  read.addEventListener("click",async()=>{
-    const existing=rememberedCode(), value=existing||token.value.trim(), persist=!existing&&remember.checked;
-    if(!value){status.textContent="Indtast din KETO_SYNC_TOKEN.";return;}
-    clear();
-    const seq=generation;read.disabled=true;token.disabled=true;remember.disabled=true;status.textContent="Henter indbakke…";
+  function updateButton(){commit.disabled=!fresh||!!controller||!preview.querySelector("input:checked");}
+  function busy(value){read.disabled=value;token.disabled=value;remember.disabled=value;updateButton();}
+  function cancel(){
+    ++generation;controller?.abort();controller=null;busy(false);
+  }
+  function clear(){
+    cancel();fresh=false;prepared=[];preview.replaceChildren();setCount(0);updateButton();
+    token.value="";remember.checked=false;status.textContent="";refreshCode();
+  }
+  function sameEntries(a,b){return a.length===b.length&&a.every((x,i)=>x.id===b[i].id&&x.hash===b[i].hash);}
+  function renderEntries(entries){
+    if(!sameEntries(prepared,entries)){
+      const selected=new Set([...preview.querySelectorAll("input:checked")].map(x=>x.entry.id+":"+x.entry.hash));
+      preview.replaceChildren();
+      for(const row of entries){
+        const label=document.createElement("label"), checkbox=document.createElement("input"), info=document.createElement("span");
+        checkbox.type="checkbox";checkbox.style.cssText="width:20px;min-height:20px;vertical-align:middle;margin-right:8px";
+        checkbox.entry=row;checkbox.checked=selected.has(row.id+":"+row.hash);
+        checkbox.addEventListener("change",updateButton);
+        info.textContent=row.food.day+" · "+row.food.meal+" · "+row.food.name+" · "+row.food.display+" · "+fmt(row.food.k)+" kcal · P "+fmt(row.food.p)+" g · F "+fmt(row.food.f)+" g · K "+fmt(row.food.c)+" g · Fibre "+fmt(row.food.fi)+" g";
+        label.append(checkbox,info);preview.append(label);
+      }
+    }
+    prepared=entries;setCount(entries.length);updateButton();
+  }
+  function writeStatus(value){if(status.textContent!==value)status.textContent=value;}
+  function invalidate(message){fresh=false;setCount(0);updateButton();writeStatus(message);}
+
+  async function check(automatic=false){
+    if(controller||document.visibilityState==="hidden")return;
+    const existing=rememberedCode();
+    if(automatic&&(!existing||existing===rejectedCode))return;
+    const value=existing||token.value.trim(), persist=!automatic&&!existing&&remember.checked;
+    if(!value){writeStatus("Indtast din synkroniseringskode.");return;}
+    if(!automatic){token.value="";writeStatus("Henter indbakke…");}
+    else if(!fresh)writeStatus("Tjekker indbakke…");
+    const seq=++generation;
     controller=new AbortController();
     const activeController=controller;
+    busy(true);
     const timeout=setTimeout(()=>activeController.abort(),20000);
     try {
       const res=await fetch(ENDPOINT,{headers:{Authorization:"Bearer "+value},cache:"no-store",credentials:"omit",redirect:"error",signal:activeController.signal});
+      if(seq!==generation)return;
       if(res.status===401){
-        if(seq!==generation)return;
         if(existing&&rememberedCode()===existing){
+          rejectedCode=existing;
           try{localStorage.removeItem(CODE_KEY)}catch{}
-          refreshCode();
         }
-        status.textContent=rememberedCode()?"Adgangskoden blev afvist. Tryk Glem kode og prøv igen.":"Adgangskoden blev afvist. Indtast koden igen.";
+        fresh=false;renderEntries([]);refreshCode();
+        writeStatus(rememberedCode()?"Adgangskoden blev afvist. Tryk Glem kode og prøv igen.":"Adgangskoden blev afvist. Indtast koden igen.");
         return;
       }
       if(!res.ok)throw Error("Kunne ikke hente indbakken.");
@@ -133,8 +162,9 @@
       if(body.schema_version!==1)throw Error("Ukendt format");
       const data=await prepare(body.rows,S,today());
       if(seq!==generation)return;
-      prepared=data.entries;
-      const parts=[prepared.length?prepared.length+" klar til gennemgang":"Ingen nye registreringer."];
+      if(existing&&rememberedCode()!==existing){clear();return;}
+      rejectedCode="";
+      const parts=[data.entries.length?data.entries.length+(data.entries.length===1?" ny registrering klar til gennemgang":" nye registreringer klar til gennemgang"):"Ingen nye registreringer."];
       if(data.already)parts.push(data.already+" allerede importeret");
       if(data.errors.length)parts.push(data.errors.length+" ugyldige");
       if(data.conflicts)parts.push(data.conflicts+" konflikter");
@@ -142,22 +172,54 @@
         try{localStorage.setItem(CODE_KEY,value);refreshCode();}
         catch{parts.push("Koden kunne ikke gemmes på enheden.");}
       }
-      status.textContent=parts.join(" · ");
-      for(const entry of prepared){
-        const label=document.createElement("label"), checkbox=document.createElement("input"), info=document.createElement("span");
-        checkbox.type="checkbox";checkbox.style.cssText="width:20px;min-height:20px;vertical-align:middle;margin-right:8px";
-        checkbox.addEventListener("change",updateButton);
-        checkbox.entry=entry;
-        info.textContent=entry.food.day+" · "+entry.food.meal+" · "+entry.food.name+" · "+entry.food.display+" · "+fmt(entry.food.k)+" kcal · P "+fmt(entry.food.p)+" g · F "+fmt(entry.food.f)+" g · K "+fmt(entry.food.c)+" g · Fibre "+fmt(entry.food.fi)+" g";
-        label.append(checkbox,info);preview.append(label);
-      }
-    } catch {if(seq===generation)status.textContent="Indbakken kunne ikke hentes. Kontrollér adgangskode, netværk og opsætning.";}
-    finally {clearTimeout(timeout);if(seq===generation){read.disabled=false;token.disabled=false;remember.disabled=false;controller=null;}}
+      fresh=true;renderEntries(data.entries);writeStatus(parts.join(" · "));
+    } catch {if(seq===generation)invalidate("Indbakken kunne ikke kontrolleres. Prøv igen, når der er forbindelse.");}
+    finally {clearTimeout(timeout);if(seq===generation){controller=null;busy(false);}}
+  }
+
+  function autoCheck(){
+    if(document.visibilityState==="hidden"||controller||!rememberedCode()||rememberedCode()===rejectedCode)return;
+    const now=Date.now();if(now-lastAutoStart<1000)return;
+    lastAutoStart=now;return check(true);
+  }
+  function deactivate(){
+    if(timer!==null){clearInterval(timer);timer=null;}
+    cancel();fresh=false;setCount(0);updateButton();lastAutoStart=-Infinity;
+  }
+  function activate(){
+    if(document.visibilityState==="hidden")return;
+    if(timer===null)timer=setInterval(autoCheck,POLL_MS);
+    return autoCheck();
+  }
+  refreshCode();
+  forget.addEventListener("click",()=>{
+    clear();
+    try{localStorage.removeItem(CODE_KEY);rejectedCode="";refreshCode();writeStatus("Adgangskoden er fjernet fra denne enhed.");}
+    catch{rejectedCode=rememberedCode();writeStatus("Koden kunne ikke fjernes. Prøv igen, eller skift importkoden på serveren.");}
+    if(!entry.hidden)token.focus();
   });
+  window.addEventListener("storage",e=>{
+    if(e.key===CODE_KEY||e.key===null){clear();rejectedCode="";lastAutoStart=-Infinity;activate();}
+  });
+  panel.addEventListener("toggle",()=>{
+    if(!panel.open&&!rememberedCode())clear();
+    else if(panel.open)refreshCode();
+  });
+  read.addEventListener("click",()=>check(false));
   commit.addEventListener("click",()=>{
+    if(!fresh||controller)return;
     const selected=[...preview.querySelectorAll("input:checked")].map(x=>x.entry);
     if(!selected.length||!confirm("Importér "+selected.length+" valgte registreringer til dagbogen?"))return;
     if(!changeDiary(()=>apply(S,selected)))return;
-    clear();status.textContent="Import gennemført. Hent indbakken igen for at se, om der er flere poster.";
+    const ids=new Set(selected.map(x=>x.id));
+    renderEntries(prepared.filter(x=>!ids.has(x.id)));
+    writeStatus("Import gennemført. "+(prepared.length?prepared.length+" endnu klar til gennemgang.":"Ingen flere i den senest hentede indbakke."));
   });
+  document.addEventListener("visibilitychange",()=>{
+    if(document.visibilityState==="hidden")deactivate();else activate();
+  });
+  window.addEventListener("pagehide",deactivate);
+  window.addEventListener("pageshow",e=>{if(e.persisted)activate();});
+  window.addEventListener("online",()=>{lastAutoStart=-Infinity;activate();});
+  activate();
 })();
