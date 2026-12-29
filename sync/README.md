@@ -1,6 +1,6 @@
-# ChatGPT integration — development only
+# ChatGPT integration — Sheets import (v3.6.4)
 
-Production main and local diary remain unchanged. No deployment configuration or credentials are included.
+The Sheets import is opt-in. The original MCP design below is retained as a development reference only; it is not the deployed transport. No credentials are included.
 
 ## Contract
 POST /v1/entries: authenticated entries:write scope; stable UUID per approved entry; strict schema and bounded request size. Owner derived from verified identity, never request body. Same ID and canonical payload hash returns existing receipt; different hash returns 409. Insert atomically using primary key.
@@ -25,4 +25,4 @@ The MCP design above is retained for reference. Instead, ChatGPT writes explicit
 
 Deploy sheets-worker.js only to the separate Sheets worker after setting KETO_SHEET_ID (spreadsheet ID), GOOGLE_SERVICE_ACCOUNT_JSON and KETO_SYNC_TOKEN as secrets. Do not copy secret values into the repository. Browser origin is restricted to https://lehmann76-wq.github.io; browser CORS is not auth. The app asks for the token for each read, and clears it after use. The route returns approved rows only, capped at 1000 inbox rows. If the limit is reached, stop and reconcile/archive rows manually, preserving local ledger and backups. No secret or user diary data in code, logs or tests. The UI is manual, no auto-fetch or auto-import.
 
-Test on a separate diary first. Production remains unchanged until review; confirm CORS, authentication, user selection, repeated import, deleted-entry ledger, restore behaviour, and existing diary features before release. Create a current backup before switching versions.
+Release checks: authenticated Worker and Sheets read were verified live; the import UI, selected-entry confirmation, totals and duplicate blocking were tested in a separate local browser diary using a simulated Worker reply. Unit tests cover the ledger and Worker authentication/CORS. Live browser import remains to be verified using the owner's token. Create a current backup before switching versions; preserve the primary diary/device and do not clear browser storage.
