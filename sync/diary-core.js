@@ -16,6 +16,27 @@
   const eq=(a,b)=>canonical(a)===canonical(b);
   const fields=(o,k)=>k==="foods"?["foods","ketoSyncLedger"]:[k];
   function group(o,k){return Object.fromEntries(fields(o,k).filter(x=>own(o,x)).map(x=>[x,o[x]]))}
+  function combined(k,b,l,r,initial=false){
+    if(!["foods","training"].includes(k)||!Array.isArray(l[k])||!Array.isArray(r[k]))return null;
+    // Do not infer identity of imported records when import history differs.
+    if(k==="foods"&&(!eq(l.ketoSyncLedger??[],r.ketoSyncLedger??[])||
+       (!initial&&!eq(b.ketoSyncLedger??[],l.ketoSyncLedger??[]))))return null;
+    const a=l[k],z=r[k];
+    if(initial){
+      // Explicit initial pairing only: max multiplicity of identical records on either device.
+      // No automatic inference that edited legacy records refer to the same entry.
+      const counts=new Map(),used=new Map(),out=[...a];
+      for(const row of a){const key=canonical(row);counts.set(key,(counts.get(key)||0)+1)}
+      for(const row of z){const key=canonical(row),n=(used.get(key)||0)+1;used.set(key,n);if(n>(counts.get(key)||0))out.push(row)}
+      return {...l,[k]:out};
+    }
+    const before=b[k];
+    if(!Array.isArray(before)||a.length<before.length||z.length<before.length||
+       !eq(a.slice(0,before.length),before)||!eq(z.slice(0,before.length),before))return null;
+    const x=a.slice(before.length),y=z.slice(before.length),seen=new Set(x.map(canonical));
+    if(y.some(row=>seen.has(canonical(row))))return null;
+    return {...l,[k]:[...before,...[...x,...y].sort((a,b)=>canonical(a).localeCompare(canonical(b)))]};
+  }
   function merge(base,local,remote,choices={}){
     const keys=[...new Set([...Object.keys(base||{}),...Object.keys(local),...Object.keys(remote)])].filter(k=>k!=="ketoSyncLedger").sort();
     const result={}, conflicts=[];
@@ -25,9 +46,11 @@
       if(eq(l,r))value=l;
       else if(b&&eq(l,b))value=r;
       else if(b&&eq(r,b))value=l;
+      else if(b&&combined(k,b,l,r))value=combined(k,b,l,r);
+      else if(!b&&own(choices,k)&&choices[k]==="combine"&&combined(k,b,l,r,true))value=combined(k,b,l,r,true);
       else if(own(choices,k)&&choices[k]==="local")value=l;
       else if(own(choices,k)&&choices[k]==="remote")value=r;
-      else {conflicts.push({key:k,local:l,remote:r});continue;}
+      else {conflicts.push({key:k,local:l,remote:r,canCombine:!b&&!!combined(k,b,l,r,true)});continue;}
       Object.assign(result,value);
     }
     // Keep the import ledger even after deletion or explicit choice of a different food list.
