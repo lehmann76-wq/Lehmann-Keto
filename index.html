@@ -69,6 +69,42 @@ input[type=date]{min-width:0;max-width:100%;appearance:none}
 .figure .above{background:#ac671b}
 .figure small{font-size:13px;color:#526357}
 #foodWeek p{line-height:1.45}
+
+/* v3.6.5: mobile-first overview; most-used import stays first. */
+#overview .overview-fold{margin:0 0 9px;padding:0;overflow-wrap:anywhere}
+#overview .overview-fold>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:54px;padding:12px 15px;font-size:16px;line-height:1.35;cursor:pointer}
+#overview .overview-fold>summary::-webkit-details-marker{display:none}
+#overview .overview-fold>summary::after{content:"";width:8px;height:8px;flex:0 0 8px;border-right:2px solid #637568;border-bottom:2px solid #637568;transform:rotate(-45deg);margin-right:4px}
+#overview .overview-fold[open]>summary::after{transform:rotate(45deg);margin-top:-4px}
+#overview .overview-fold>summary:focus-visible,#overview button:focus-visible{outline:2px solid #185d34;outline-offset:-3px;border-radius:12px}
+#overview .overview-fold[open]>summary{border-bottom:1px solid #e6ede7}
+#overview .overview-foldbody{padding:10px 15px 14px}
+#overview .import-feature{border-color:#b9d1c0;margin-bottom:15px}
+#overview .import-feature>summary{color:#185d34;background:#eff7f0;border-radius:13px 13px 0 0;font-weight:750}
+#overview .import-feature:not([open])>summary{border-radius:13px}
+#overview .import-feature label{margin:2px 0 8px;font-size:14px}
+#overview .import-feature input[type=password]{margin-top:5px}
+#overview .import-feature .import-note{margin:4px 0 0;font-size:12px;line-height:1.5}
+#ketoSyncStatus:empty,#ketoSyncPreview:empty+#ketoSyncCommit{display:none}
+#ketoSyncStatus:not(:empty){margin:12px 0 6px;font-size:14px;line-height:1.5;color:#354b3c}
+#ketoSyncPreview label{display:flex;align-items:flex-start;gap:9px;padding:10px 0;margin:0;border-bottom:1px solid #e6ede7}
+#ketoSyncPreview input{flex:0 0 20px;accent-color:#1d6b3a}
+#ketoSyncPreview span{min-width:0;line-height:1.45}
+#ketoSync:has(#ketoSyncPreview:not(:empty)) #ketoSyncRead{background:#fff;color:#185d34;border-color:#b9d1c0}
+#overview .overview-week{margin:2px 0 14px}
+#overview .overview-week .pager{gap:10px}
+#overview .overview-week #weekLabel{font-size:14px;text-align:center;min-width:0;font-variant-numeric:tabular-nums}
+#overview .overview-week .pager .btn{min-height:44px}
+#overview .week-picker{margin:2px 0 0}
+#overview .week-picker summary{font-size:13px;color:#425a49;min-height:40px;padding:11px 3px}
+#overview .week-picker label{margin:0 0 6px}
+#overview #foodWeek .goalHead{justify-content:flex-end}
+#overview #foodWeek .figure{padding:9px 0}
+#overview #foodWeek .figure small{font-size:12px}
+#overview #foodWeek p{font-size:12px;margin-top:8px}
+#overview #weekCoverage{margin:7px 0 10px}
+#overview #days .log:first-child{margin-top:0}
+#overview #backupPanel p{margin:0 0 8px;line-height:1.45}
 </style></head><body><main><div class="top"><div><div class="brand">Lehmanns Keto</div><div class="sub" id="date"></div></div><b id="status" class="good">Keto ✓</b></div><nav class="tabs"><button data-tab="today" class="on">I dag</button><button data-tab="food">Mad</button><button data-tab="training">Træning</button><button data-tab="weight">Vægt</button><button data-tab="overview">Overblik</button></nav><div id="undated" hidden class="card"></div>
 <section id="today" class="panel on"><div class="grid"><div class="card metric"><small>Kcal</small><b id="kcal">0</b></div><div class="card metric"><small>Protein</small><b id="protein">0</b> g</div><div class="card metric"><small>Fedt</small><b id="fat">0</b> g</div><div class="card metric"><small>Kulhydrat</small><b id="carb">0</b> g<small id="carbGoal">mål 25 · max 30</small></div><div class="card metric wide"><small>Fibre</small><b id="fiber">0</b> g</div></div><div class="card" style="margin-top:10px"><div style="display:flex;justify-content:space-between"><span>Kulhydrat</span><b id="carbtext">0 / 25 g</b></div><div class="progress" style="margin-top:8px"><div class="bar" id="bar"></div></div><strong id="remaining"></strong><small id="carbmsg" class="sub">God plads.</small></div><div class="actions"><button class="btn primary" data-go="food">+ Registrer mad</button><button class="btn" data-go="training">🏋️ Træning</button></div><button class="btn full" data-go="meals">Kopiér måltid · Favoritter</button><h3>Dagens registreringer</h3><div id="daylist" class="list"></div></section>
 <section id="food" class="panel"><h2>Hvad har du spist?</h2>
@@ -111,32 +147,37 @@ input[type=date]{min-width:0;max-width:100%;appearance:none}
 <button class="btn full" id="starMeal">Gem som favorit</button>
 <p id="mealMsg" role="status"></p></div></section>
 <section id="overview" class="panel">
-<h2>Ugeoversigt</h2>
+<details class="box overview-fold import-feature" id="ketoSync" open><summary>Importér fra ChatGPT</summary><div class="overview-foldbody">
+
+<label>Synkroniseringskode<input id="ketoSyncToken" type="password" autocomplete="off" spellcheck="false" autocapitalize="none"></label>
+<button type="button" class="btn primary full" id="ketoSyncRead">Hent registreringer</button>
+<p class="sub import-note">Koden gemmes ikke. Vælg poster, før du importerer.</p><p id="ketoSyncStatus" role="status"></p><div id="ketoSyncPreview"></div>
+<button type="button" class="btn primary full" id="ketoSyncCommit" disabled>Importér valgte</button>
+</div></details>
+<div class="overview-week" aria-label="Vælg uge">
 <div class="pager"><button class="btn" aria-label="Forrige uge" id="prevWeek">‹</button><strong id="weekLabel"></strong><button class="btn" aria-label="Næste uge" id="nextWeek">›</button></div>
-<details class="box"><summary>Gå til en anden uge</summary><label>Vælg dato<input type="date" id="weekDate"></label></details><section class="card" id="foodWeek">
-<div class="goalHead"><h3>Ugens mad</h3><button class="editAmount" id="editGoals">Ret dagsmål</button></div>
+<details class="week-picker"><summary>Gå til en anden uge</summary><label>Vælg dato<input type="date" id="weekDate"></label></details>
+</div>
+<details class="box overview-fold" id="foodWeek"><summary>Ugens mad</summary><div class="overview-foldbody">
+<div class="goalHead"><button class="editAmount" id="editGoals">Ret dagsmål</button></div>
 <small class="block" id="weekCoverage"></small>
 <div id="foodFigures"></div>
 <p class="sub">Ugemål = dagsmål × 7. Træning trækkes ikke fra.</p>
-</section>
-<details class="box" id="weekDetails"><summary>Daglige gennemsnit og træning</summary><div id="weekStats"></div></details>
+</div></details>
+<details class="box overview-fold" id="weekDetails"><summary>Daglige gennemsnit og træning</summary><div class="overview-foldbody" id="weekStats"></div></details>
+<details class="box overview-fold" id="diaryPanel"><summary>Dagbog</summary><div class="overview-foldbody" id="days"></div></details>
+<details class="box overview-fold" id="backupPanel"><summary>Sikkerhedskopi</summary><div class="overview-foldbody">
+<p class="sub">Gem dine registreringer i en privat fil. Koden følger ikke med.</p>
+<button id="backup" class="btn primary full">Hent sikkerhedskopi</button>
+<button id="restore" class="btn full">Gendan fra fil</button>
+<input id="backupFile" type="file" accept=".json,application/json" hidden>
+<p id="backupMsg" role="status"></p></div></details>
 <dialog id="goalsDialog" aria-labelledby="goalsTitle"><form id="goalForm">
 <h2 id="goalsTitle">Mine dagsmål</h2><p id="effective"></p>
 <div id="goalInputs"></div><small class="block">Lad et felt stå tomt, hvis du kun vil se indtaget. Uden et kulhydratmål bruger appen 25 g.</small>
 <div class="actions"><button type="button" class="btn" id="cancelGoals">Annuller</button><button class="btn primary">Gem mål</button></div>
-</form></dialog><h3>Dagbog</h3><div id="days"></div>
-<details class="box" id="ketoSync"><summary>Importér fra ChatGPT</summary>
-<p class="sub">Kun godkendte poster hentes. Tjek og vælg dem, før de gemmes. Adgangskoden gemmes ikke.</p>
-<label>Synkroniseringskode<input id="ketoSyncToken" type="password" autocomplete="off" spellcheck="false" autocapitalize="none"></label>
-<button type="button" class="btn full" id="ketoSyncRead">Hent registreringer</button>
-<p id="ketoSyncStatus" role="status"></p><div id="ketoSyncPreview"></div>
-<button type="button" class="btn primary full" id="ketoSyncCommit" disabled>Importér valgte</button>
-</details><h3>Sikkerhedskopi</h3><div class="card">
-<p>Gem mad, træning, vægt og favoritter i en fil. Adgangskoden følger ikke med. Opbevar filen privat.</p>
-<button id="backup" class="btn primary full">Hent sikkerhedskopi</button>
-<button id="restore" class="btn full">Gendan fra fil</button>
-<input id="backupFile" type="file" accept=".json,application/json" hidden>
-<p id="backupMsg" role="status"></p></div></section>
+</form></dialog>
+</section>
 <dialog id="trainingEdit" aria-labelledby="trainTitle"></dialog>
 </main>
 <dialog id="weightEditDialog" aria-labelledby="weightEditTitle">
@@ -156,4 +197,4 @@ input[type=date]{min-width:0;max-width:100%;appearance:none}
 <div class="actions"><button type="button" class="btn" id="editCancel">Annuller</button><button type="submit" class="btn primary" id="editSave">Gem ændring</button></div>
 </form>
 </dialog>
-<footer style="text-align:center;color:#8a938c;font-size:12px;padding:24px 0 8px">Lehmanns Keto · v3.6.4</footer><script src="app.js?v=364"></script><script src="sync/inbox.js?v=1"></script><script>if("serviceWorker" in navigator){navigator.serviceWorker.register("./sw.js?v=364",{updateViaCache:"none"}).then(r=>r.update()).catch(()=>{})}</script></body></html>
+<footer style="text-align:center;color:#8a938c;font-size:12px;padding:24px 0 8px">Lehmanns Keto · v3.6.5</footer><script src="app.js?v=365"></script><script src="sync/inbox.js?v=2"></script><script>if("serviceWorker" in navigator){navigator.serviceWorker.register("./sw.js?v=365",{updateViaCache:"none"}).then(r=>r.update()).catch(()=>{})}</script></body></html>
