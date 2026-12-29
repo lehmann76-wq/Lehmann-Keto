@@ -1,4 +1,4 @@
-/* Development-only, opt-in import from the private Sheets inbox. */
+/* Opt-in import from the private Sheets inbox. */
 (() => {
   "use strict";
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -85,24 +85,50 @@
   if(!panel) return;
   const read=get("ketoSyncRead"), token=get("ketoSyncToken"), preview=get("ketoSyncPreview"),
     status=get("ketoSyncStatus"), commit=get("ketoSyncCommit");
+  const remember=get("ketoSyncRemember"), entry=get("ketoSyncEntry"), saved=get("ketoSyncSaved"), forget=get("ketoSyncForget");
+  // Separate from the diary and its backups. Explicit opt-in; no code stored before a successful fetch.
+  const CODE_KEY="lehmanns-keto-inbox-code-v1";
+  function rememberedCode(){try{return localStorage.getItem(CODE_KEY)||""}catch{return ""}}
+  function refreshCode(){
+    const exists=!!rememberedCode();
+    entry.hidden=exists;saved.hidden=!exists;
+    if(exists){token.value="";remember.checked=false;}
+  }
   let prepared=[], generation=0, controller;
   function clear(){
     ++generation;controller?.abort();controller=null;
-    token.value="";prepared=[];preview.replaceChildren();commit.disabled=true;read.disabled=false;status.textContent="";
+    token.value="";token.disabled=false;remember.disabled=false;prepared=[];preview.replaceChildren();commit.disabled=true;read.disabled=false;status.textContent="";refreshCode();
   }
-  panel.addEventListener("toggle",()=>{if(!panel.open)clear();});
+  refreshCode();
+  forget.addEventListener("click",()=>{
+    clear();
+    try{localStorage.removeItem(CODE_KEY);refreshCode();status.textContent="Adgangskoden er fjernet fra denne enhed.";}
+    catch{status.textContent="Koden kunne ikke fjernes. Prøv igen, eller skift importkoden på serveren.";}
+    if(!entry.hidden)token.focus();
+  });
+  window.addEventListener("storage",e=>{if(e.key===CODE_KEY||e.key===null)clear();});
+  panel.addEventListener("toggle",()=>{if(!panel.open)clear();else refreshCode();});
   function updateButton(){commit.disabled=!preview.querySelector("input:checked");}
   read.addEventListener("click",async()=>{
-    const value=token.value.trim();
+    const existing=rememberedCode(), value=existing||token.value.trim(), persist=!existing&&remember.checked;
     if(!value){status.textContent="Indtast din KETO_SYNC_TOKEN.";return;}
     clear();
-    const seq=generation;read.disabled=true;status.textContent="Henter indbakke…";
+    const seq=generation;read.disabled=true;token.disabled=true;remember.disabled=true;status.textContent="Henter indbakke…";
     controller=new AbortController();
     const activeController=controller;
     const timeout=setTimeout(()=>activeController.abort(),20000);
     try {
       const res=await fetch(ENDPOINT,{headers:{Authorization:"Bearer "+value},cache:"no-store",credentials:"omit",redirect:"error",signal:activeController.signal});
-      if(!res.ok)throw Error(res.status===401?"Adgangskoden blev afvist.":"Kunne ikke hente indbakken.");
+      if(res.status===401){
+        if(seq!==generation)return;
+        if(existing&&rememberedCode()===existing){
+          try{localStorage.removeItem(CODE_KEY)}catch{}
+          refreshCode();
+        }
+        status.textContent=rememberedCode()?"Adgangskoden blev afvist. Tryk Glem kode og prøv igen.":"Adgangskoden blev afvist. Indtast koden igen.";
+        return;
+      }
+      if(!res.ok)throw Error("Kunne ikke hente indbakken.");
       const body=await res.json();
       if(body.schema_version!==1)throw Error("Ukendt format");
       const data=await prepare(body.rows,S,today());
@@ -112,6 +138,10 @@
       if(data.already)parts.push(data.already+" allerede importeret");
       if(data.errors.length)parts.push(data.errors.length+" ugyldige");
       if(data.conflicts)parts.push(data.conflicts+" konflikter");
+      if(persist){
+        try{localStorage.setItem(CODE_KEY,value);refreshCode();}
+        catch{parts.push("Koden kunne ikke gemmes på enheden.");}
+      }
       status.textContent=parts.join(" · ");
       for(const entry of prepared){
         const label=document.createElement("label"), checkbox=document.createElement("input"), info=document.createElement("span");
@@ -122,7 +152,7 @@
         label.append(checkbox,info);preview.append(label);
       }
     } catch {if(seq===generation)status.textContent="Indbakken kunne ikke hentes. Kontrollér adgangskode, netværk og opsætning.";}
-    finally {clearTimeout(timeout);if(seq===generation){read.disabled=false;controller=null;}}
+    finally {clearTimeout(timeout);if(seq===generation){read.disabled=false;token.disabled=false;remember.disabled=false;controller=null;}}
   });
   commit.addEventListener("click",()=>{
     const selected=[...preview.querySelectorAll("input:checked")].map(x=>x.entry);
