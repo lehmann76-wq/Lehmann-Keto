@@ -32,7 +32,7 @@
   function conflict(local,remote,ancestor,revision,payload,items){
     pending={local,remote,ancestor,revision,payload};
     const box=$("deviceSyncConflicts");box.replaceChildren();
-    const p=document.createElement("p");p.textContent="Forskellige oplysninger fundet. Hent begge sikkerhedskopier, gennemgå dem, og vælg hvilken version der skal bevares for hver kategori. Valg erstatter hele kategorien.";box.append(p);
+    const p=document.createElement("p");p.textContent="Forskellige oplysninger fundet. Hent begge sikkerhedskopier, gennemgå dem, og vælg en løsning for hver kategori. Valg af én version erstatter hele kategorien. Ved første sammenkobling kan visse lister kombineres; kontrollér mulige dobbelte poster.";box.append(p);
     for(const [s,n] of [[local,"lokal"],[remote,"sky"]]){
       const b=document.createElement("button");b.type="button";b.className="btn full";b.textContent="Hent "+n+" sikkerhedskopi";b.onclick=()=>download(s,"Lehmanns-Keto-"+n+"-"+today()+".json");box.append(b);
     }
@@ -41,14 +41,16 @@
       const label=document.createElement("label");label.textContent=labels[item.key]||item.key;
       const select=document.createElement("select");
       const count=o=>Array.isArray(o[item.key])?" ("+o[item.key].length+" poster)":"";
-      for(const [v,t] of [["","Vælg…"],["local","Behold denne enhed"+count(item.local)],["remote","Behold skyen"+count(item.remote)]]){
+      const options=[["","Vælg…"],["local","Behold denne enhed"+count(item.local)],["remote","Behold skyen"+count(item.remote)]];
+      if(item.canCombine)options.push(["combine","Kombinér begge (identiske poster samles)"]);
+      for(const [v,t] of options){
         const opt=document.createElement("option");opt.value=v;opt.textContent=t;select.append(opt);
       }
       label.append(select);box.append(label);inputs.push([item.key,select]);
     }
     const b=document.createElement("button");b.type="button";b.className="btn primary full";b.textContent="Godkend konfliktvalg";
-    b.onclick=()=>{if(inputs.some(([,s])=>!s.value)){status("Vælg en version for hver kategori.");return}
-      if(!confirm("Erstat de valgte kategorier? Gem begge sikkerhedskopier først."))return;
+    b.onclick=()=>{if(inputs.some(([,s])=>!s.value)){status("Vælg en løsning for hver kategori.");return}
+      if(!confirm("Anvend de valgte løsninger? Gem begge sikkerhedskopier først."))return;
       run(Object.fromEntries(inputs.map(([k,s])=>[k,s.value])));
     };box.append(b);status("Afventer din beslutning. Ingen data overskrives.");
   }
@@ -65,7 +67,7 @@
       ancestor=check(await C.open(meta.payload,creds.key,meta.revision));
     }
     if(!cloud.revision){
-      if(!confirm("Skyen er tom. Start synkronisering med denne enheds dagbog? Tag først en sikkerhedskopi.")){status("Oprettelse annulleret.");return}
+      if(!confirm("Skyen er tom. Start synkronisering med denne enheds dagbog? Tag først en sikkerhedskopi.")){disconnect();status("Oprettelse annulleret.");return}
       merged=local;
     }else{
       remote=check(await C.open(cloud.payload,creds.key,cloud.revision));
@@ -124,7 +126,7 @@
   }
   $("deviceSyncConnect").onclick=()=>connect($("deviceSyncCode").value,$("deviceSyncRemember").checked);
   $("deviceSyncDisconnect").onclick=disconnect;
-  $("deviceSyncNow").onclick=()=>{clearPending();run()};
+  $("deviceSyncNow").onclick=()=>{clearPending();return run()};
   $("deviceSyncRecovery").onclick=()=>{try{const raw=localStorage.getItem(RECOVERY);if(!raw){status("Ingen automatisk sikkerhedskopi endnu.");return}download(readBackup(raw).diary,"Lehmanns-Keto-foer-sync-"+today()+".json")}catch{status("Sikkerhedskopi kunne ikke læses.")}};
   globalThis.KetoDiarySync={
     localChanged(){if(!applying){clearPending();schedule()}},
