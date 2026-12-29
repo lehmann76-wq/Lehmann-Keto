@@ -95,8 +95,7 @@
     if(exists){token.value="";remember.checked=false;}
   }
   const count=get("ketoSyncCount");
-  const POLL_MS=30000;
-  let prepared=[], generation=0, controller=null, timer=null, lastAutoStart=-Infinity, rejectedCode="", fresh=false;
+  let prepared=[], generation=0, controller=null, lastAutoStart=-Infinity, rejectedCode="", fresh=false;
 
   function setCount(n){
     if(!count)return;
@@ -183,12 +182,10 @@
     lastAutoStart=now;return check(true);
   }
   function deactivate(){
-    if(timer!==null){clearInterval(timer);timer=null;}
     cancel();fresh=false;setCount(0);updateButton();lastAutoStart=-Infinity;
   }
   function activate(){
     if(document.visibilityState==="hidden")return;
-    if(timer===null)timer=setInterval(autoCheck,POLL_MS);
     return autoCheck();
   }
   refreshCode();
@@ -199,7 +196,7 @@
     if(!entry.hidden)token.focus();
   });
   window.addEventListener("storage",e=>{
-    if(e.key===CODE_KEY||e.key===null){clear();rejectedCode="";lastAutoStart=-Infinity;activate();}
+    if(e.key===CODE_KEY||e.key===null){clear();rejectedCode="";lastAutoStart=-Infinity;}
   });
   panel.addEventListener("toggle",()=>{
     if(!panel.open&&!rememberedCode())clear();
@@ -220,6 +217,5 @@
   });
   window.addEventListener("pagehide",deactivate);
   window.addEventListener("pageshow",e=>{if(e.persisted)activate();});
-  window.addEventListener("online",()=>{lastAutoStart=-Infinity;activate();});
   activate();
 })();
