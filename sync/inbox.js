@@ -108,7 +108,11 @@
       const data=await prepare(body.rows,S,today());
       if(seq!==generation)return;
       prepared=data.entries;
-      status.textContent=prepared.length+" klar til gennemgang · "+data.already+" allerede importeret · "+data.errors.length+" ugyldige · "+data.conflicts+" konflikter.";
+      const parts=[prepared.length?prepared.length+" klar til gennemgang":"Ingen nye registreringer."];
+      if(data.already)parts.push(data.already+" allerede importeret");
+      if(data.errors.length)parts.push(data.errors.length+" ugyldige");
+      if(data.conflicts)parts.push(data.conflicts+" konflikter");
+      status.textContent=parts.join(" · ");
       for(const entry of prepared){
         const label=document.createElement("label"), checkbox=document.createElement("input"), info=document.createElement("span");
         checkbox.type="checkbox";checkbox.style.cssText="width:20px;min-height:20px;vertical-align:middle;margin-right:8px";
