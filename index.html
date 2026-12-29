@@ -131,6 +131,15 @@ input[type=date]{min-width:0;max-width:100%;appearance:none}
 <button type="button" class="btn full" id="ketoSyncRead">Hent registreringer</button>
 <p id="ketoSyncStatus" role="status"></p><div id="ketoSyncPreview"></div>
 <button type="button" class="btn primary full" id="ketoSyncCommit" disabled>Importér valgte</button>
+</details><details class="box" id="deviceSync"><summary>Synkronisér iPhone og Mac</summary>
+<p class="sub">Krypteret dagbog. Automatisk synkronisering mens appen er åben. Første sammenkobling kræver gennemgang af eventuelle forskelle.</p>
+<label>Enhedssynkroniseringskode<input type="password" id="deviceSyncCode" autocomplete="off" spellcheck="false" autocapitalize="none"></label>
+<label><input type="checkbox" id="deviceSyncRemember" style="width:auto"> Husk koden på denne private enhed (gemmes i browseren)</label>
+<button type="button" class="btn primary full" id="deviceSyncConnect">Forbind</button>
+<button type="button" class="btn full" id="deviceSyncNow">Synkronisér nu</button>
+<button type="button" class="btn full" id="deviceSyncDisconnect">Frakobl</button>
+<p id="deviceSyncStatus" role="status">Ikke forbundet</p><div id="deviceSyncConflicts"></div>
+<button type="button" class="btn full" id="deviceSyncRecovery">Hent sidste lokale kopi før synkronisering</button>
 </details><h3>Sikkerhedskopi</h3><div class="card">
 <p>Gem mad, træning, vægt og favoritter i en fil. Adgangskoden følger ikke med. Opbevar filen privat.</p>
 <button id="backup" class="btn primary full">Hent sikkerhedskopi</button>
@@ -156,4 +165,4 @@ input[type=date]{min-width:0;max-width:100%;appearance:none}
 <div class="actions"><button type="button" class="btn" id="editCancel">Annuller</button><button type="submit" class="btn primary" id="editSave">Gem ændring</button></div>
 </form>
 </dialog>
-<footer style="text-align:center;color:#8a938c;font-size:12px;padding:24px 0 8px">Lehmanns Keto · v3.6.4</footer><script src="app.js?v=364"></script><script src="sync/inbox.js?v=1"></script><script>if("serviceWorker" in navigator){navigator.serviceWorker.register("./sw.js?v=364",{updateViaCache:"none"}).then(r=>r.update()).catch(()=>{})}</script></body></html>
+<footer style="text-align:center;color:#8a938c;font-size:12px;padding:24px 0 8px">Lehmanns Keto · v3.7.0</footer><script src="app.js?v=370"></script><script src="sync/inbox.js?v=1"></script><script src="sync/diary-core.js?v=1"></script><script src="sync/diary-client.js?v=1"></script><script>if("serviceWorker" in navigator){navigator.serviceWorker.register("./sw.js?v=370",{updateViaCache:"none"}).then(r=>r.update()).catch(()=>{})}</script></body></html>
