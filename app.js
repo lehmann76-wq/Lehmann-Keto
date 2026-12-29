@@ -352,7 +352,7 @@ async function restoreBackup(file){
   try{
     const data=readBackup(await file.text()),s=data.diary;
     if(!confirm('Erstat alle lokale registreringer med kopien fra '+shortDate(data.date)+'?\n'+s.foods.length+' madposter, '+s.training.length+' træningspas og '+s.weights.length+' vægtposter.\nHent først en kopi af dine nuværende data, hvis du vil beholde dem.'))return;
-    if(changeDiary(()=>{S=s})){location.reload()}
+    if(changeDiary(()=>{S=globalThis.KetoInbox?KetoInbox.reconcileRestore(S,s):s})){location.reload()}
   }catch{out.textContent='Filen kunne ikke læses som en gyldig sikkerhedskopi fra Lehmanns Keto.'}
 }
 function validCode(code){
@@ -633,7 +633,7 @@ function renderWeights(){weightTrend();const l=$('weightlist');l.innerHTML='';if
     renderWeights();
   });
   d.append(b);
-  l.append(d)})}function render(){renderDay();renderQuick();renderWeights()}setupDiary();unitUI();render();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js?v=362',{updateViaCache:'none'});
+  l.append(d)})}function render(){renderDay();renderQuick();renderWeights()}setupDiary();unitUI();render();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js?v=363-sync1',{updateViaCache:'none'});
 
 
 let searchTimer=null,currentResults=[],searchSeq=0;
