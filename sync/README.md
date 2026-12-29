@@ -18,3 +18,11 @@ Keep lehmanns-keto-v1. Add imported ID ledger in same atomic diary write as appe
 
 ## Acceptance gates
 Test repeated and concurrent submission, conflicting ID, unauthorized access, cross-owner access, expired token, invalid payload, offline/retry, crash after save before ack, storage failure, stale tab, backup/restore, deletion and legitimate identical meals. Regression test OCR, barcode, training, weight and saved foods. No production merge or deployment until review.
+
+## Sheets transport (development alternative)
+
+The MCP design above is retained for reference. Instead, ChatGPT writes explicitly approved rows to a private Google Sheet; the service account has Viewer access only and the Worker requests the Sheets read-only OAuth scope. Entry UUIDs must be stable for retries. Status TEST, DRAFT and REVIEW are never sent to the app; only APPROVED is eligible after user's review. Missing values, unknown units, incomplete nutrition, conflicting IDs and future dates are rejected, not coerced. Only grams and millilitres are supported initially. No server acknowledgement or clearing of the sheet: local ledger makes retries idempotent on this device. A backup restore retains the union of imported ID hashes to avoid reinserting deleted or lost entries; intentionally restored missing entries must be reconciled manually. Device-to-device syncing is not supported.
+
+Deploy sheets-worker.js only to the separate Sheets worker after setting KETO_SHEET_ID (spreadsheet ID), GOOGLE_SERVICE_ACCOUNT_JSON and KETO_SYNC_TOKEN as secrets. Do not copy secret values into the repository. Browser origin is restricted to https://lehmann76-wq.github.io; browser CORS is not auth. The app asks for the token for each read, and clears it after use. The route returns approved rows only, capped at 1000 inbox rows. If the limit is reached, stop and reconcile/archive rows manually, preserving local ledger and backups. No secret or user diary data in code, logs or tests. The UI is manual, no auto-fetch or auto-import.
+
+Test on a separate diary first. Production remains unchanged until review; confirm CORS, authentication, user selection, repeated import, deleted-entry ledger, restore behaviour, and existing diary features before release. Create a current backup before switching versions.
