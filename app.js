@@ -637,7 +637,7 @@ function renderWeights(){weightTrend();const l=$('weightlist');l.innerHTML='';if
     renderWeights();
   });
   d.append(b);
-  l.append(d)})}function render(){renderDay();renderQuick();renderWeights()}setupDiary();setFoodFormOpen(false);unitUI();render();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js?v=366',{updateViaCache:'none'});
+  l.append(d)})}function render(){renderDay();renderQuick();renderWeights()}setupDiary();setFoodFormOpen(false);unitUI();render();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js?v=370',{updateViaCache:'none'});
 
 
 let searchTimer=null,currentResults=[],searchSeq=0;
